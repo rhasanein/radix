@@ -1,4 +1,4 @@
 # radix
-This project is configurable research tool in the study of linguistic relativism.
+A tool that audits linguistic relativity experiment designs for circularity and confounds.
 
-Side note: it extends to include a game in which user #1 and user #2 who are friends are trying to reach each other through answering a set of rosetta stone questions. 
+Later: it extends to include a game in which user #1 and user #2 who are friends are trying to reach each other through answering a set of rosetta stone questions. 
