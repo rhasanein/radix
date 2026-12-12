@@ -3,3 +3,5 @@ a research toolkit investigating the relationships among language, cognition, an
 
 # research directions
 syntax and semantics, linguistically informed data structures, language and cognition
+
+# parsing compiler
