@@ -1,5 +1,8 @@
 from radix.tokenizer import tokenize 
+
 GENDER = {"موسى": "m", "سلمى": "f"}
+NAMES = {"موسى": "musa", "سلمى": "salma"}
+VERBS = {"ضرب": "hit"}
 
 def find_roles(sentence):
     words = tokenize(sentence)
@@ -11,4 +14,6 @@ def find_roles(sentence):
     else:
         agent, patient = first_noun, second_noun
 
-    return verb, agent, patient
+    stem = verb.removesuffix("ت")
+    return f"({VERBS[stem]} :agent {NAMES[agent]} :patient {NAMES[patient]})"
+
