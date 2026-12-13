@@ -1,4 +1,4 @@
-# radix
+<img src="assets/logo.svg" width="320" alt="radix">
 a research toolkit investigating the relationships among language, cognition, and computation, utilizing arabic as a lens
 
 # research directions
