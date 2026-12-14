@@ -1,0 +1,127 @@
+"""The compiler's contract: these sentences compile to exactly these programs.
+
+Each row is a sentence, the Lisp form stage 1 must write for it, and the
+JavaScript stage 2 must write for that form. The rows come from the README;
+a change that breaks one changes what the compiler means, not how it says it.
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+
+import pytest
+
+from radix.__main__ import main
+from radix.compiler import compile_sentence
+from radix.roles import find_roles
+from radix.to_javascript import parse_form, to_javascript
+
+CONTRACT = [
+    # The ت on the verb is feminine, so the feminine noun is the agent,
+    # even though it comes second.
+    (
+        "ضربت موسى سلمى",
+        "(hit :agent salma :patient musa)",
+        "hit({agent: salma, patient: musa});",
+    ),
+    # No ت: the first noun is the agent.
+    (
+        "ضرب موسى سلمى",
+        "(hit :agent musa :patient salma)",
+        "hit({agent: musa, patient: salma});",
+    ),
+    # Diacritics are stripped before anything reads the words.
+    (
+        "ضَرَبَتْ موسى سلمى",
+        "(hit :agent salma :patient musa)",
+        "hit({agent: salma, patient: musa});",
+    ),
+]
+
+
+@pytest.mark.parametrize(("sentence", "lisp", "js"), CONTRACT)
+def test_stage1(sentence, lisp, js):
+    assert find_roles(sentence) == lisp
+
+
+@pytest.mark.parametrize(("sentence", "lisp", "js"), CONTRACT)
+def test_stage2(sentence, lisp, js):
+    assert to_javascript(lisp) == js
+
+
+@pytest.mark.parametrize(("sentence", "lisp", "js"), CONTRACT)
+def test_whole_compiler(sentence, lisp, js):
+    assert compile_sentence(sentence) == js
+
+
+def test_parse_form_keeps_argument_order():
+    name, args = parse_form("(hit :patient musa :agent salma)")
+    assert name == "hit"
+    assert list(args.items()) == [("patient", "musa"), ("agent", "salma")]
+
+
+def test_form_with_no_arguments():
+    assert to_javascript("(rain)") == "rain({});"
+
+
+def test_whitespace_around_the_form_is_ignored():
+    assert to_javascript("  (hit  :agent salma\n:patient musa) ") == (
+        "hit({agent: salma, patient: musa});"
+    )
+
+
+@pytest.mark.parametrize(
+    ("lisp", "message"),
+    [
+        ("hit :agent salma", "not a form"),
+        ("()", "empty form"),
+        ("(hit :agent)", "without a value"),
+        ("(hit agent salma)", "expected a keyword"),
+        ("(hit :agent salma :agent musa)", "given twice"),
+        ("(hit : salma)", "not a JavaScript identifier"),
+        ("(hit :agent سلمى)", "not a JavaScript identifier"),
+        ("(hit :agent (salma))", "not a JavaScript identifier"),
+    ],
+)
+def test_bad_forms_are_refused(lisp, message):
+    with pytest.raises(ValueError, match=message):
+        to_javascript(lisp)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+@pytest.mark.parametrize(("sentence", "lisp", "js"), CONTRACT)
+def test_output_runs_in_node(sentence, lisp, js):
+    # The smallest world the program can run in: two people and one verb.
+    prelude = (
+        'const salma = "salma", musa = "musa";\n'
+        "function hit({agent, patient}) { console.log(`${agent} hit ${patient}`); }\n"
+    )
+    out = subprocess.run(
+        ["node", "-e", prelude + compile_sentence(sentence)],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    _, args = parse_form(lisp)
+    assert out == f"{args['agent']} hit {args['patient']}\n"
+
+
+def test_cli_prints_both_stages(capsys):
+    assert main(["ضربت موسى سلمى"]) == 0
+    assert capsys.readouterr().out == (
+        "(hit :agent salma :patient musa)\nhit({agent: salma, patient: musa});\n"
+    )
+
+
+@pytest.mark.parametrize(
+    ("argv", "code", "message"),
+    [
+        ([], 2, "usage"),
+        (["ضربت موسى"], 1, "three words"),
+        (["أكل موسى سلمى"], 1, "unknown word"),
+    ],
+)
+def test_cli_errors(capsys, argv, code, message):
+    assert main(argv) == code
+    assert message in capsys.readouterr().err
