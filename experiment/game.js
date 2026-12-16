@@ -59,7 +59,7 @@ function showTrial() {
     { match: "neither", shape: other(shapeNames, t.shape), texture: other(TEXTURES, t.texture) },
   ]);
 
-  document.getElementById("progress").textContent = `Trial ${current + 1} of ${order.length}`;
+  document.getElementById("progress").textContent = `trial ${current + 1} of ${order.length}`;
   document.getElementById("target").innerHTML = blobSVG(t.shape, t.texture);
 
   const box = document.getElementById("options");
