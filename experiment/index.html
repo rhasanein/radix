@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>radix · experiment</title>
+  <style>
+    body { font-family: -apple-system, Helvetica, sans-serif; text-align: center; margin: 40px; }
+    #options { display: flex; justify-content: center; gap: 24px; }
+    #options button { background: white; border: 2px solid #ddd; border-radius: 12px; padding: 8px; cursor: pointer; }
+    #options button:hover { border-color: black; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0">
+    <defs>
+      <pattern id="stripes" width="8" height="8" patternUnits="userSpaceOnUse">
+        <line x1="4" y1="0" x2="4" y2="8" stroke="black" stroke-width="1.5"/>
+      </pattern>
+      <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse">
+        <circle cx="3" cy="3" r="1.6"/>
+        <circle cx="9" cy="8" r="1.6"/>
+      </pattern>
+    </defs>
+  </svg>
+
+  <div id="start">
+    <h1>radix</h1>
+    <p>what is your first language?</p>
+    <select id="language">
+      <option value="arabic">arabic</option>
+      <option value="english">english</option>
+      <option value="other">other</option>
+    </select>
+    <p><button id="begin">start</button></p>
+  </div>
+
+  <div id="game" class="hidden">
+    <p id="progress"></p>
+    <div id="target"></div>
+    <p>click the shape below that best matches this one.</p>
+    <div id="options"></div>
+  </div>
+
+  <div id="done" class="hidden">
+    <h2>thank you!</h2>
+    <button id="download">download results (csv)</button>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
