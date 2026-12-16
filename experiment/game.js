@@ -1,6 +1,20 @@
 // Each outline is two numbers: [lobes, depth]
 const SHAPES = { wavy: [5, 10], spiky: [8, 22] };
 const TEXTURES = ["stripes", "dots"];
+const API_URL = "http://localhost:8000/results";
+
+async function sendResults() {
+  try {
+    const response = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(results),
+    });
+    console.log("saved", await response.json());
+  } catch (error) {
+    console.log("could not save; the csv download still works", error);
+  }
+}
 
 function blobPath(lobes, depth) {
   let d = "";
@@ -87,6 +101,7 @@ function choose(t, option, position) {
   if (current < order.length) {
     showTrial();
   } else {
+    sendResults();
     document.getElementById("game").classList.add("hidden");
     document.getElementById("done").classList.remove("hidden");
   }
