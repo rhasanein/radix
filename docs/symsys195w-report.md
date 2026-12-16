@@ -35,9 +35,9 @@ before the hypothesis can be evaluated, a confound must be addressed: human visu
 
 > **play the experiment:** [rhasanein.github.io/radix/experiment](https://rhasanein.github.io/radix/experiment/) · code in [`experiment/`](../experiment/)
 
-![a radix trial: a target blob above three options](figure1-trial.png)
+[![a radix trial: a target blob above three options](figure1-trial.png)](https://rhasanein.github.io/radix/experiment/)
 
-*figure 1. a radix trial. one option shares the target's outline, one shares its texture, and one shares neither; their order is shuffled on every trial.*
+*figure 1. a radix trial. one option shares the target's outline, one shares its texture, and one shares neither; their order is shuffled on every trial. click the figure to play.*
 
 radix (figure 1) is a game whose name grafts onto arabic morphology and, personally, onto numeral systems. the task is simple: participants are shown abstract visual objects and asked to group a target with one of several match options. each trial presents a target blob at the top center and asks the participant to select its closest match from the options below. the critical manipulation is that matches vary in two dimensions: boundary (the outer contour of the blob, analogous to the linear, concatenative stem of an english word) and internal texture (a striped fill analogous to the interleaved arabic root-pattern threading). a participant who consistently selects the boundary match is behaving like a concatenative processor, reading meaning off the outside; a participant who consistently selects the texture match is behaving like a root-pattern processor, reconstructing meaning from internal structure. the third option controls for random responding and allows the response distribution to be meaningfully interpreted.
 
