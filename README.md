@@ -1,6 +1,13 @@
 <img src="assets/logo.svg" width="320" alt="radix">
 a research toolkit investigating the relationships among language, cognition, and computation, utilizing arabic as a lens
 
+**why radix exists:** [symsys 195w report](docs/symsys195w-report.md) · **play the experiment:** [rhasanein.github.io/radix/experiment](https://rhasanein.github.io/radix/experiment/)
+
+# what's here
+- `experiment/`: v0, the shape-matching game from the 195w report
+- `radix/`: the compiler (arabic → lisp → javascript)
+- planets: the alice and bob game (planned)
+
 # research directions
 syntax and semantics, linguistically informed data structures, language and cognition
 
@@ -15,7 +22,7 @@ rules: $
 - if the verb ends in the feminine marker (ta/ت), the feminine noun is the agent
 - otherwise, the first noun is the agent 
 
-tests: ضربت موسى سلمى -> (hit :agent salma :patient musa), ضربت موسى سلمى -> (hit :agent musa :patient salma)
+tests: ضربت موسى سلمى -> (hit :agent salma :patient musa), ضرب موسى سلمى -> (hit :agent musa :patient salma)
 
 ## stage2: lisp -> javascript
 input: a lisp form
