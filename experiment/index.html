@@ -3,6 +3,13 @@
 <head>
   <meta charset="utf-8">
   <title>radix · experiment</title>
+  <style>
+    body { font-family: -apple-system, Helvetica, sans-serif; text-align: center; margin: 40px; }
+    #options { display: flex; justify-content: center; gap: 24px; }
+    #options button { background: white; border: 2px solid #ddd; border-radius: 12px; padding: 8px; cursor: pointer; }
+    #options button:hover { border-color: black; }
+    .hidden { display: none; }
+  </style>
 </head>
 <body>
   <svg width="0" height="0">
@@ -17,7 +24,28 @@
     </defs>
   </svg>
 
-  <svg id="target" width="200" height="200" viewBox="0 0 200 200"></svg>
+  <div id="start">
+    <h1>radix</h1>
+    <p>What is your first language?</p>
+    <select id="language">
+      <option value="arabic">Arabic</option>
+      <option value="english">English</option>
+      <option value="other">Other</option>
+    </select>
+    <p><button id="begin">Start</button></p>
+  </div>
+
+  <div id="game" class="hidden">
+    <p id="progress"></p>
+    <div id="target"></div>
+    <p>Click the shape below that best matches this one.</p>
+    <div id="options"></div>
+  </div>
+
+  <div id="done" class="hidden">
+    <h2>Thank you!</h2>
+    <button id="download">Download results (CSV)</button>
+  </div>
 
   <script src="game.js"></script>
 </body>
