@@ -1,1 +1,29 @@
-{}
+{
+  "nouns": [
+    {"word": "موسى", "gloss": "musa", "gender": "masculine", "category": "person"},
+    {"word": "عيسى", "gloss": "isa", "gender": "masculine", "category": "person"},
+    {"word": "خالد", "gloss": "khalid", "gender": "masculine", "category": "person", "tanween": true},
+    {"word": "زيد", "gloss": "zaid", "gender": "masculine", "category": "person", "tanween": true},
+    {"word": "سلمى", "gloss": "salma", "gender": "feminine", "category": "person"},
+    {"word": "ليلى", "gloss": "layla", "gender": "feminine", "category": "person"},
+    {"word": "مريم", "gloss": "maryam", "gender": "feminine", "category": "person"},
+    {"word": "فاطمة", "gloss": "fatima", "gender": "feminine", "category": "person"},
+    {"word": "الأسد", "gloss": "lion", "gender": "masculine", "category": "animal"},
+    {"word": "القطة", "gloss": "cat", "gender": "feminine", "category": "animal"},
+    {"word": "الخبز", "gloss": "bread", "gender": "masculine", "category": "food"},
+    {"word": "التفاحة", "gloss": "apple", "gender": "feminine", "category": "food"},
+    {"word": "الماء", "gloss": "water", "gender": "masculine", "category": "drink"},
+    {"word": "القهوة", "gloss": "coffee", "gender": "feminine", "category": "drink"},
+    {"word": "الكتاب", "gloss": "book", "gender": "masculine", "category": "text"},
+    {"word": "الرسالة", "gloss": "letter", "gender": "feminine", "category": "text"}
+  ],
+  "verbs": [
+    {"word": "ضرب", "gloss": "hit", "subjects": ["person"], "objects": ["person", "animal"]},
+    {"word": "ساعد", "gloss": "help", "subjects": ["person"], "objects": ["person"]},
+    {"word": "أكل", "gloss": "eat", "subjects": ["person", "animal"], "objects": ["food"]},
+    {"word": "شرب", "gloss": "drink", "subjects": ["person", "animal"], "objects": ["drink"]},
+    {"word": "قرأ", "gloss": "read", "subjects": ["person"], "objects": ["text"]},
+    {"word": "كتب", "gloss": "write", "subjects": ["person"], "objects": ["text"]},
+    {"word": "حمل", "gloss": "carry", "subjects": ["person", "animal"], "objects": ["person", "animal", "food", "drink", "text"]}
+  ]
+}

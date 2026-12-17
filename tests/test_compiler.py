@@ -12,10 +12,8 @@ import subprocess
 
 import pytest
 
-from radix.__main__ import main
-from radix.compiler import compile_sentence
-from radix.roles import find_roles
-from radix.to_javascript import parse_form, to_javascript
+from radix.compiler import compile_sentence, to_javascript, to_lisp
+from radix.compiler.to_javascript import parse_form
 
 CONTRACT = [
     # The ت on the verb is feminine, so the feminine noun is the agent,
@@ -42,7 +40,7 @@ CONTRACT = [
 
 @pytest.mark.parametrize(("sentence", "lisp", "js"), CONTRACT)
 def test_stage1(sentence, lisp, js):
-    assert find_roles(sentence) == lisp
+    assert to_lisp(sentence) == lisp
 
 
 @pytest.mark.parametrize(("sentence", "lisp", "js"), CONTRACT)
@@ -107,21 +105,16 @@ def test_output_runs_in_node(sentence, lisp, js):
     assert out == f"{args['agent']} hit {args['patient']}\n"
 
 
-def test_cli_prints_both_stages(capsys):
-    assert main(["ضربت موسى سلمى"]) == 0
-    assert capsys.readouterr().out == (
-        "(hit :agent salma :patient musa)\nhit({agent: salma, patient: musa});\n"
-    )
+def test_other_verbs_compile_through_the_parser():
+    # Stage 1 is the parser: semantics puts Musa first although he is named last.
+    assert to_lisp("أكل الخبز موسى") == "(eat :agent musa :patient bread)"
 
 
 @pytest.mark.parametrize(
-    ("argv", "code", "message"),
-    [
-        ([], 2, "usage"),
-        (["ضربت موسى"], 1, "three words"),
-        (["أكل موسى سلمى"], 1, "unknown word"),
-    ],
+    ("sentence", "status"),
+    [("ضربت موسى عيسى", "ungrammatical")],
 )
-def test_cli_errors(capsys, argv, code, message):
-    assert main(argv) == code
-    assert message in capsys.readouterr().err
+def test_sentences_without_a_winner_do_not_compile(sentence, status):
+    """The compiler stops rather than guess at what the sentence means."""
+    with pytest.raises(ValueError, match=status):
+        to_lisp(sentence)
