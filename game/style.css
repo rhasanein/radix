@@ -3,7 +3,7 @@
 body {
   background: black;
   color: white;
-  font-family: "Patrick Hand", "Comic Sans MS", cursive;
+  font-family: "Baloo Bhaijaan 2", sans-serif;
   font-size: 18px;
   margin: 0;
   padding: 32px 16px 64px;
@@ -14,10 +14,26 @@ header, main, footer {
   margin: 0 auto;
 }
 
+h1, h2, .speech {
+  font-family: "Lalezar", "Baloo Bhaijaan 2", sans-serif;
+  font-weight: normal;
+}
+
 h1 {
-  font-size: 64px;
-  letter-spacing: 6px;
+  font-size: 72px;
+  letter-spacing: 2px;
   margin: 0;
+}
+
+/* white letters with a dark rim and a grey extrusion, like an old cartoon title card */
+.extrude {
+  color: white;
+  -webkit-text-stroke: 1.5px #222;
+  paint-order: stroke fill;
+  text-shadow:
+    -1px 1px 0 #d0d0d0, -2px 2px 0 #b8b8b8, -3px 3px 0 #a0a0a0,
+    -4px 4px 0 #888, -5px 5px 0 #707070, -6px 6px 0 #505050,
+    -7px 8px 2px rgba(255, 255, 255, 0.15);
 }
 
 header p, footer p {

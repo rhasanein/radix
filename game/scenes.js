@@ -56,24 +56,99 @@ function tower(x) {
   </g>`;
 }
 
+// A double helix along a path: two strands and their rungs, the trail a
+// message leaves between planets. `at(t)` gives the path's point for t in 0..1.
+function helix(at, amp = 12, turns = 4) {
+  const frame = (t) => {
+    const [x, y] = at(t);
+    const [x2, y2] = at(Math.min(t + 0.001, 1));
+    const [x1, y1] = at(Math.max(t - 0.001, 0));
+    const len = Math.hypot(x2 - x1, y2 - y1);
+    return [x, y, -(y2 - y1) / len, (x2 - x1) / len];
+  };
+  const point = (t, sign) => {
+    const [x, y, nx, ny] = frame(t);
+    const w = sign * amp * Math.sin(2 * Math.PI * turns * t);
+    return `${(x + nx * w).toFixed(1)} ${(y + ny * w).toFixed(1)}`;
+  };
+  const strand = (sign) =>
+    Array.from({ length: 121 }, (_, i) => `${i ? "L" : "M"}${point(i / 120, sign)}`).join(" ");
+  const rungs = Array.from({ length: 59 }, (_, i) => {
+    const t = (i + 1) / 60;
+    return `M${point(t, 1)} L${point(t, -1)}`;
+  }).join(" ");
+  return `<path d="${rungs}" stroke="#999" stroke-width="1.2"/>
+    <path d="${strand(-1)}" fill="none" stroke="#888" stroke-width="2.5"/>
+    <path d="${strand(1)}" fill="none" stroke="black" stroke-width="2.5"/>`;
+}
+
+// A path along a circle, for helix(): most of a loop around (cx, cy).
+function arc(cx, cy, r, from, to) {
+  return (t) => {
+    const a = ((from + (to - from) * t) * Math.PI) / 180;
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  };
+}
+
+// A path along a straight line, for helix().
+function line(x0, y0, x1, y1) {
+  return (t) => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t];
+}
+
+// A dashed looping trail ending at (x, y), going back toward the left.
+function loops(x, y, count = 3, size = 16) {
+  let d = "";
+  for (let i = 0; i <= count * 40; i++) {
+    const t = (i / 40) * 2 * Math.PI;
+    const px = x - (size * 0.9 * t - size * Math.sin(t));
+    const py = y - size + size * Math.cos(t);
+    d += `${i ? "L" : "M"}${px.toFixed(1)} ${py.toFixed(1)} `;
+  }
+  return `<path d="${d}" fill="none" stroke="black" stroke-width="1.5" stroke-dasharray="3 4"/>`;
+}
+
+// A paper plane: a message in flight.
+function plane(x, y, scale = 1, angle = -10) {
+  return `<g transform="translate(${x} ${y}) rotate(${angle}) scale(${scale})">
+    <path d="M0 0 L-24 -9 L-15 1 Z" fill="white" stroke="black" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M0 0 L-15 1 L-19 9 Z" fill="#bbb" stroke="black" stroke-width="1.8" stroke-linejoin="round"/>
+  </g>`;
+}
+
+// The little ship that carries messages between relays.
+function ship(x, y, scale = 1, angle = -8) {
+  return `<g transform="translate(${x} ${y}) rotate(${angle}) scale(${scale})">
+    <path d="M-30 4 L-44 -6 L-26 -2" fill="#888" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M-8 -14 Q4 -30 18 -14" fill="white" stroke="black" stroke-width="2.2"/>
+    <path d="M-2 -16 Q5 -25 12 -16" fill="#222"/>
+    <ellipse cx="0" cy="-4" rx="30" ry="11" fill="#ddd" stroke="black" stroke-width="2.5"/>
+    <path d="M-28 0 Q0 10 28 0" fill="none" stroke="black" stroke-width="2"/>
+    <circle cx="-14" cy="9" r="5" fill="#666" stroke="black" stroke-width="2"/>
+    <circle cx="14" cy="9" r="5" fill="#666" stroke="black" stroke-width="2"/>
+    <path d="M6 -24 L10 -34" stroke="black" stroke-width="1.8"/><circle cx="10.5" cy="-35" r="2.2"/>
+  </g>`;
+}
+
 const SCENES = {
   sky: () => `
-    <rect width="${W}" height="${H}" fill="#111"/>
-    ${stars(60, 7)}
-    <circle cx="40" cy="230" r="110" fill="#888" stroke="white" stroke-width="2"/>
-    <path d="M-20 170 q60 -20 120 6" stroke="#bbb" stroke-width="3" fill="none"/>
-    <circle cx="245" cy="55" r="18" fill="#bbb" stroke="white" stroke-width="2"/>
-    <ellipse cx="245" cy="55" rx="32" ry="7" fill="none" stroke="white" stroke-width="2"/>
-    <path d="M110 135 L228 66" stroke="white" stroke-width="1.5" stroke-dasharray="3 7"/>`,
+    <rect width="${W}" height="${H}" fill="#f4f4f4"/>
+    ${stars(40, 7, "#bbb")}
+    <circle cx="258" cy="40" r="14" fill="#bbb" stroke="black" stroke-width="2"/>
+    <ellipse cx="258" cy="40" rx="26" ry="5" fill="none" stroke="black" stroke-width="2"/>
+    ${loops(140, 196, 3, 11)}
+    ${helix(arc(190, 148, 50, 150, 460), 10, 7)}
+    ${ship(190, 152, 0.9, -12)}
+    ${plane(286, 118, 0.9, -24)}
+    ${plane(122, 118, 1.1, -14)}`,
 
   "sky-linked": () => `
-    <rect width="${W}" height="${H}" fill="#111"/>
-    ${stars(60, 7)}
-    <circle cx="40" cy="230" r="110" fill="#888" stroke="white" stroke-width="2"/>
-    <circle cx="245" cy="55" r="18" fill="#bbb" stroke="white" stroke-width="2"/>
-    <ellipse cx="245" cy="55" rx="32" ry="7" fill="none" stroke="white" stroke-width="2"/>
-    <circle cx="140" cy="118" r="4" fill="white"/><circle cx="185" cy="92" r="4" fill="white"/>
-    <path d="M110 135 L140 118 L185 92 L228 66" stroke="white" stroke-width="3"/>`,
+    <rect width="${W}" height="${H}" fill="#f4f4f4"/>
+    ${stars(40, 7, "#bbb")}
+    <circle cx="20" cy="235" r="95" fill="#ddd" stroke="black" stroke-width="2.5"/>
+    <circle cx="258" cy="48" r="16" fill="#bbb" stroke="black" stroke-width="2"/>
+    <ellipse cx="258" cy="48" rx="29" ry="6" fill="none" stroke="black" stroke-width="2"/>
+    ${helix(line(80, 172, 236, 66), 12, 5)}
+    ${plane(165, 125, 1, -32)}`,
 
   alice: () => `
     <rect width="${W}" height="${H}" fill="#eee"/>
