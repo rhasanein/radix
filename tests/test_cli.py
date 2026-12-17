@@ -1,0 +1,57 @@
+"""The command line: what `python -m radix` prints, and how it fails."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from radix.__main__ import main
+
+
+def test_compile_prints_both_stages(capsys):
+    assert main(["compile", "ضربت موسى سلمى"]) == 0
+    assert capsys.readouterr().out == (
+        "(hit :agent salma :patient musa)\nhit({agent: salma, patient: musa});\n"
+    )
+
+
+def test_parse_explains_the_outcome_and_every_verdict(capsys):
+    assert main(["parse", "أكل الخبز موسى"]) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out[1] == "preferred by semantics: موسى is the subject, الخبز the object"
+    # Two readings, each with a header and four verdicts.
+    assert sum("subject" in line and "object" in line for line in out[3:]) == 2
+    assert sum(line.startswith("    ") for line in out) == 8
+
+
+def test_parse_without_a_mechanism(capsys):
+    assert main(["parse", "أكل الخبز موسى", "--without", "semantics"]) == 0
+    out = capsys.readouterr().out
+    assert "preferred by word_order: الخبز is the subject" in out
+    assert "semantics" not in out
+
+
+def test_parse_as_json(capsys):
+    assert main(["parse", "ضربت موسى سلمى", "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "resolved"
+    assert result["readings"][result["best"]]["subject"]["gloss"] == "salma"
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (["parse", "ضربت موسى"], "got 2 words"),
+        (["parse", "طبخ موسى سلمى"], "unknown word: طبخ"),
+        (["compile", "ضربت موسى عيسى"], "ungrammatical"),
+    ],
+)
+def test_errors_go_to_stderr(capsys, argv, message):
+    assert main(argv) == 1
+    assert message in capsys.readouterr().err
+
+
+def test_a_command_is_required():
+    with pytest.raises(SystemExit):
+        main([])

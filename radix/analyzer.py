@@ -2,7 +2,7 @@ import json
 import re
 from pathlib import Path
 
-from radix.tokenizer import tokenize
+from radix.arabic import normalize, split_words
 
 _LEXICON_PATH = Path(__file__).parent / "data" / "lexicon.json"
 
@@ -58,7 +58,7 @@ def analyze(word, lexicon=None, require_root=False):
         lexicon = load_lexicon()
 
     # Normalise like the tokenizer does (strip diacritics and punctuation).
-    tokens = tokenize(word)
+    tokens = split_words(normalize(word))
     if len(tokens) != 1:
         return []
     letters = tokens[0]
