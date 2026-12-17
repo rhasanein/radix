@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>radix · relay</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true">
+    <defs>
+      <!-- makes clean SVG lines wobble like pen ink -->
+      <filter id="ink">
+        <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="4"/>
+        <feDisplacementMap in="SourceGraphic" scale="2.5"/>
+      </filter>
+    </defs>
+  </svg>
+
+  <header>
+    <h1>relay</h1>
+    <p>alice and bob are planets apart. every relay between them speaks vel, and only passes a message on if you answer it in vel.</p>
+  </header>
+
+  <main id="story"></main>
+
+  <footer>
+    <button id="restart">start over</button>
+    <p>radix · vel is built like arabic: a root of three consonants poured into a pattern.</p>
+  </footer>
+
+  <script src="language.js"></script>
+  <script src="planets.js"></script>
+  <script src="scenes.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
