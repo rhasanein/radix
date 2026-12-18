@@ -16,6 +16,16 @@ import re
 
 _IDENTIFIER = re.compile(r"[A-Za-z_$][A-Za-z0-9_$]*")
 
+# A token is a parenthesis or a run of anything that is not a parenthesis
+# or whitespace, so "(hit :agent salma)" splits the same with or without
+# spaces next to the parentheses.
+_TOKEN = re.compile(r"[()]|[^\s()]+")
+
+
+def tokenize(lisp: str) -> list[str]:
+    """Split a form into parentheses and words, dropping the whitespace."""
+    return _TOKEN.findall(lisp)
+
 
 def parse_form(lisp: str) -> tuple[str, dict[str, str]]:
     """Split `(name :key value ...)` into the name and its arguments, in order.

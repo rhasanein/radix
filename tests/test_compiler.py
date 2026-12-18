@@ -13,7 +13,7 @@ import subprocess
 import pytest
 
 from radix.compiler import compile_sentence, to_javascript, to_lisp
-from radix.compiler.to_javascript import parse_form
+from radix.compiler.to_javascript import parse_form, tokenize
 
 CONTRACT = [
     # The ت on the verb is feminine, so the feminine noun is the agent,
@@ -57,6 +57,20 @@ def test_parse_form_keeps_argument_order():
     name, args = parse_form("(hit :patient musa :agent salma)")
     assert name == "hit"
     assert list(args.items()) == [("patient", "musa"), ("agent", "salma")]
+
+
+@pytest.mark.parametrize(
+    ("lisp", "tokens"),
+    [
+        ("(hit :agent salma)", ["(", "hit", ":agent", "salma", ")"]),
+        # Parentheses split from words even with no space beside them.
+        ("(say :message(hit))", ["(", "say", ":message", "(", "hit", ")", ")"]),
+        ("  (rain)\n", ["(", "rain", ")"]),
+        ("", []),
+    ],
+)
+def test_tokenize(lisp, tokens):
+    assert tokenize(lisp) == tokens
 
 
 def test_form_with_no_arguments():
