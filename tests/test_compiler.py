@@ -13,7 +13,7 @@ import subprocess
 import pytest
 
 from radix.compiler import compile_sentence, to_javascript, to_lisp
-from radix.compiler.to_javascript import parse_form, tokenize
+from radix.compiler.to_javascript import Form, read, tokenize
 
 CONTRACT = [
     # The ت on the verb is feminine, so the feminine noun is the agent,
@@ -53,10 +53,18 @@ def test_whole_compiler(sentence, lisp, js):
     assert compile_sentence(sentence) == js
 
 
-def test_parse_form_keeps_argument_order():
-    name, args = parse_form("(hit :patient musa :agent salma)")
-    assert name == "hit"
-    assert list(args.items()) == [("patient", "musa"), ("agent", "salma")]
+def test_read_keeps_argument_order():
+    form = read("(hit :patient musa :agent salma)")
+    assert form.name == "hit"
+    assert list(form.args.items()) == [("patient", "musa"), ("agent", "salma")]
+
+
+def test_read_nested_forms():
+    form = read("(say :agent musa :message (hit :agent salma :patient isa))")
+    assert form == Form(
+        "say",
+        {"agent": "musa", "message": Form("hit", {"agent": "salma", "patient": "isa"})},
+    )
 
 
 @pytest.mark.parametrize(
@@ -93,7 +101,13 @@ def test_whitespace_around_the_form_is_ignored():
         ("(hit :agent salma :agent musa)", "given twice"),
         ("(hit : salma)", "not a JavaScript identifier"),
         ("(hit :agent سلمى)", "not a JavaScript identifier"),
-        ("(hit :agent (salma))", "not a JavaScript identifier"),
+        ("((hit) :agent salma)", "expected a word, got a form"),
+        ("(hit (:agent) salma)", "expected a keyword"),
+        ("(hit :agent salma", "missing"),
+        ("(say :message (hit :agent salma)", "missing"),
+        ("(hit :agent salma))", "after the form"),
+        ("(hit) (hit)", "after the form"),
+        ("", "not a form"),
     ],
 )
 def test_bad_forms_are_refused(lisp, message):
@@ -115,7 +129,7 @@ def test_output_runs_in_node(sentence, lisp, js):
         text=True,
         check=True,
     ).stdout
-    _, args = parse_form(lisp)
+    args = read(lisp).args
     assert out == f"{args['agent']} hit {args['patient']}\n"
 
 
