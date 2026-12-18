@@ -157,6 +157,21 @@ def test_output_runs_in_node(sentence, lisp, js):
     assert out == f"{args['agent']} hit {args['patient']}\n"
 
 
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_nested_output_runs_in_node():
+    # The inner call runs first and its result becomes the outer argument.
+    prelude = (
+        'const salma = "salma", musa = "musa", isa = "isa";\n'
+        "function hit({agent, patient}) { return `${agent} hit ${patient}`; }\n"
+        "function say({agent, message}) { console.log(`${agent} said: ${message}`); }\n"
+    )
+    js = to_javascript("(say :agent musa :message (hit :agent salma :patient isa))")
+    out = subprocess.run(
+        ["node", "-e", prelude + js], capture_output=True, text=True, check=True
+    ).stdout
+    assert out == "musa said: salma hit isa\n"
+
+
 def test_other_verbs_compile_through_the_parser():
     # Stage 1 is the parser: semantics puts Musa first although he is named last.
     assert to_lisp("أكل الخبز موسى") == "(eat :agent musa :patient bread)"
