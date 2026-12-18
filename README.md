@@ -29,3 +29,5 @@ input: a lisp form
 output: a javascript function call
 
 test: (hit :agent salma :patient musa) -> hit({agent: salma, patient: musa});
+
+forms can nest, so a sentence can sit inside a sentence: (say :agent musa :message (hit :agent salma :patient isa)) -> say({agent: musa, message: hit({agent: salma, patient: isa})});
