@@ -8,6 +8,12 @@ The keywords become the keys of one object argument, so each role keeps its
 name in JavaScript and the order it was written in stops mattering, the same
 way it stops mattering in the Arabic. Values are bare identifiers: whatever
 runs the output defines `hit`, `salma` and `musa`.
+
+A value can also be a form, so a sentence can sit inside a sentence. The
+inner form becomes a call inside the outer call's argument:
+
+    (say :agent musa :message (hit :agent salma :patient isa))
+    ->  say({agent: musa, message: hit({agent: salma, patient: isa})});
 """
 
 from __future__ import annotations
@@ -104,6 +110,12 @@ def _identifier(word: str) -> str:
 
 def to_javascript(lisp: str) -> str:
     """Compile one Lisp form into one JavaScript statement."""
-    form = read(lisp)
-    fields = ", ".join(f"{label}: {value}" for label, value in form.args.items())
-    return f"{form.name}({{{fields}}});"
+    return f"{emit(read(lisp))};"
+
+
+def emit(node: Node) -> str:
+    """Write a word as itself and a form as a call, its inner forms first."""
+    if isinstance(node, str):
+        return node
+    fields = ", ".join(f"{label}: {emit(value)}" for label, value in node.args.items())
+    return f"{node.name}({{{fields}}})"

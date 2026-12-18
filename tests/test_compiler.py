@@ -81,6 +81,30 @@ def test_tokenize(lisp, tokens):
     assert tokenize(lisp) == tokens
 
 
+@pytest.mark.parametrize(
+    ("lisp", "js"),
+    [
+        # A sentence inside a sentence: what Musa said is itself a call.
+        (
+            "(say :agent musa :message (hit :agent salma :patient isa))",
+            "say({agent: musa, message: hit({agent: salma, patient: isa})});",
+        ),
+        # Two levels down, and a nested form with no arguments.
+        (
+            "(think :agent salma :thought (say :agent musa :message (rain)))",
+            "think({agent: salma, thought: say({agent: musa, message: rain({})})});",
+        ),
+        # The nested form can come first; the order is kept as written.
+        (
+            "(say :message (hit :agent salma :patient isa) :agent musa)",
+            "say({message: hit({agent: salma, patient: isa}), agent: musa});",
+        ),
+    ],
+)
+def test_nested_forms(lisp, js):
+    assert to_javascript(lisp) == js
+
+
 def test_form_with_no_arguments():
     assert to_javascript("(rain)") == "rain({});"
 
