@@ -8,49 +8,114 @@ The keywords become the keys of one object argument, so each role keeps its
 name in JavaScript and the order it was written in stops mattering, the same
 way it stops mattering in the Arabic. Values are bare identifiers: whatever
 runs the output defines `hit`, `salma` and `musa`.
+
+A value can also be a form, so a sentence can sit inside a sentence. The
+inner form becomes a call inside the outer call's argument:
+
+    (say :agent musa :message (hit :agent salma :patient isa))
+    ->  say({agent: musa, message: hit({agent: salma, patient: isa})});
 """
 
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 
 _IDENTIFIER = re.compile(r"[A-Za-z_$][A-Za-z0-9_$]*")
 
+# A token is a parenthesis or a run of anything that is not a parenthesis
+# or whitespace, so "(hit :agent salma)" splits the same with or without
+# spaces next to the parentheses.
+_TOKEN = re.compile(r"[()]|[^\s()]+")
 
-def parse_form(lisp: str) -> tuple[str, dict[str, str]]:
-    """Split `(name :key value ...)` into the name and its arguments, in order.
 
-    Raises ValueError for anything that is not a flat form of identifiers.
+def tokenize(lisp: str) -> list[str]:
+    """Split a form into parentheses and words, dropping the whitespace."""
+    return _TOKEN.findall(lisp)
+
+
+@dataclass(frozen=True)
+class Form:
+    """`(name :key value ...)`, where each value is a word or another form."""
+
+    name: str
+    args: dict[str, Node]
+
+
+Node = str | Form
+
+
+def read(lisp: str) -> Form:
+    """Read one form, nested forms included, into a tree.
+
+    Raises ValueError, naming the problem, for anything that is not exactly
+    one well-formed form.
     """
-    text = lisp.strip()
-    if not (text.startswith("(") and text.endswith(")")):
+    tokens = tokenize(lisp)
+    if not tokens or tokens[0] != "(":
         raise ValueError(f"not a form: {lisp!r}")
+    form, end = _read_form(tokens, 0)
+    if end != len(tokens):
+        raise ValueError(f"unexpected {tokens[end]!r} after the form")
+    return form
 
-    pieces = text[1:-1].split()
-    if not pieces:
+
+def _read_form(tokens: list[str], i: int) -> tuple[Form, int]:
+    """Read the form whose "(" is tokens[i]; return it and the index after its ")"."""
+    i += 1
+    if _at(tokens, i) == ")":
         raise ValueError("empty form")
-    name, rest = pieces[0], pieces[1:]
-    if len(rest) % 2:
-        raise ValueError(f"keyword without a value in {lisp!r}")
+    name = _word(tokens, i)
+    i += 1
 
-    args: dict[str, str] = {}
-    for i in range(0, len(rest), 2):
-        key, value = rest[i], rest[i + 1]
+    args: dict[str, Node] = {}
+    while _at(tokens, i) != ")":
+        key = _at(tokens, i)
         if not key.startswith(":"):
             raise ValueError(f"expected a keyword, got {key!r}")
-        label = key[1:]
+        label = _identifier(key[1:])
         if label in args:
             raise ValueError(f"keyword :{label} given twice")
-        args[label] = value
+        i += 1
 
-    for word in (name, *args, *args.values()):
-        if not _IDENTIFIER.fullmatch(word):
-            raise ValueError(f"not a JavaScript identifier: {word!r}")
-    return name, args
+        if _at(tokens, i) == ")":
+            raise ValueError(f"keyword :{label} without a value")
+        if tokens[i] == "(":
+            args[label], i = _read_form(tokens, i)
+        else:
+            args[label] = _word(tokens, i)
+            i += 1
+    return Form(name, args), i + 1
+
+
+def _at(tokens: list[str], i: int) -> str:
+    """The token at i, or an error if the text ran out before a form closed."""
+    if i >= len(tokens):
+        raise ValueError("missing ')' at the end")
+    return tokens[i]
+
+
+def _word(tokens: list[str], i: int) -> str:
+    token = _at(tokens, i)
+    if token == "(":
+        raise ValueError("expected a word, got a form")
+    return _identifier(token)
+
+
+def _identifier(word: str) -> str:
+    if not _IDENTIFIER.fullmatch(word):
+        raise ValueError(f"not a JavaScript identifier: {word!r}")
+    return word
 
 
 def to_javascript(lisp: str) -> str:
     """Compile one Lisp form into one JavaScript statement."""
-    name, args = parse_form(lisp)
-    fields = ", ".join(f"{label}: {value}" for label, value in args.items())
-    return f"{name}({{{fields}}});"
+    return f"{emit(read(lisp))};"
+
+
+def emit(node: Node) -> str:
+    """Write a word as itself and a form as a call, its inner forms first."""
+    if isinstance(node, str):
+        return node
+    fields = ", ".join(f"{label}: {emit(value)}" for label, value in node.args.items())
+    return f"{node.name}({{{fields}}})"

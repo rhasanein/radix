@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Stage 2 reads nested forms: `(say :agent musa :message (hit :agent salma :patient isa))` compiles to `say({agent: musa, message: hit({agent: salma, patient: isa})});`. A missing or extra `)` is refused by name.
 - Stage 2 writes JavaScript: `(hit :agent salma :patient musa)` compiles to `hit({agent: salma, patient: musa});`.
 - Stage 2 refuses malformed forms with a `ValueError` that names the problem.
 - `compile_sentence` runs both stages, and `python -m radix "<sentence>"` prints both outputs.

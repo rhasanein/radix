@@ -1,31 +1,89 @@
-"""`python -m radix "ضربت موسى سلمى"` prints the Lisp form, then the JavaScript."""
+"""The command line.
+
+python -m radix parse "أكل الخبز موسى"              explain both readings
+python -m radix parse "أكل الخبز موسى" --without semantics
+python -m radix parse "أكل الخبز موسى" --json
+python -m radix compile "ضربت موسى سلمى"           print the Lisp, then the JavaScript
+"""
 
 from __future__ import annotations
 
+import argparse
+import json
 import sys
 
-from radix.roles import find_roles
-from radix.to_javascript import to_javascript
+from radix.compiler import to_javascript, to_lisp
+from radix.syntax import RANKING, parse
+from radix.syntax.models import Parse
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = sys.argv[1:] if argv is None else argv
-    if len(args) != 1:
-        print('usage: python -m radix "<verb> <noun> <noun>"', file=sys.stderr)
-        return 2
-
+    args = _arguments().parse_args(argv)
     try:
-        lisp = find_roles(args[0])
-    except KeyError as e:
-        print(f"unknown word: {e.args[0]}", file=sys.stderr)
-        return 1
-    except ValueError:
-        print("expected three words: a verb and two nouns", file=sys.stderr)
+        if args.command == "compile":
+            lisp = to_lisp(args.sentence)
+            print(lisp)
+            print(to_javascript(lisp))
+            return 0
+        mechanisms = [m for m in RANKING if m not in args.without]
+        result = parse(args.sentence, mechanisms)
+    except ValueError as e:  # ParseError included
+        print(f"error: {e}", file=sys.stderr)
         return 1
 
-    print(lisp)
-    print(to_javascript(lisp))
+    if args.json:
+        print(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
+    else:
+        print(explain(result))
     return 0
+
+
+def explain(result: Parse) -> str:
+    """A plain-text account of a parse: the outcome, then every verdict."""
+    lines = [result.sentence.text, _outcome(result), ""]
+    width = max(len(m) for m in RANKING)
+    for reading in result.readings:
+        chosen = "  (chosen)" if reading is result.best else ""
+        lines.append(
+            f"  subject {reading.subject.text}, object {reading.object.text}{chosen}"
+        )
+        for v in reading.verdicts:
+            fatal = ", fatal" if v.fatal else ""
+            lines.append(
+                f"    {v.mechanism:<{width}}  {v.stance.value}{fatal}: {v.reason}"
+            )
+    return "\n".join(lines)
+
+
+def _outcome(result: Parse) -> str:
+    if result.best is None:
+        return f"{result.status.value}: no reading wins"
+    return (
+        f"{result.status.value} by {result.decided_by}: "
+        f"{result.best.subject.text} is the subject, {result.best.object.text} the object"
+    )
+
+
+def _arguments() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="radix")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    p = commands.add_parser("parse", help="explain who did what, and why")
+    p.add_argument("sentence")
+    p.add_argument(
+        "--without",
+        action="append",
+        default=[],
+        choices=RANKING,
+        help="turn a mechanism off (repeatable)",
+    )
+    p.add_argument("--json", action="store_true", help="print the parse as JSON")
+
+    c = commands.add_parser(
+        "compile", help="compile a sentence to Lisp, then JavaScript"
+    )
+    c.add_argument("sentence")
+    return parser
 
 
 if __name__ == "__main__":

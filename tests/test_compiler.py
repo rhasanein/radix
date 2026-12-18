@@ -12,10 +12,8 @@ import subprocess
 
 import pytest
 
-from radix.__main__ import main
-from radix.compiler import compile_sentence
-from radix.roles import find_roles
-from radix.to_javascript import parse_form, to_javascript
+from radix.compiler import compile_sentence, to_javascript, to_lisp
+from radix.compiler.to_javascript import Form, read, tokenize
 
 CONTRACT = [
     # The ت on the verb is feminine, so the feminine noun is the agent,
@@ -42,7 +40,7 @@ CONTRACT = [
 
 @pytest.mark.parametrize(("sentence", "lisp", "js"), CONTRACT)
 def test_stage1(sentence, lisp, js):
-    assert find_roles(sentence) == lisp
+    assert to_lisp(sentence) == lisp
 
 
 @pytest.mark.parametrize(("sentence", "lisp", "js"), CONTRACT)
@@ -55,10 +53,56 @@ def test_whole_compiler(sentence, lisp, js):
     assert compile_sentence(sentence) == js
 
 
-def test_parse_form_keeps_argument_order():
-    name, args = parse_form("(hit :patient musa :agent salma)")
-    assert name == "hit"
-    assert list(args.items()) == [("patient", "musa"), ("agent", "salma")]
+def test_read_keeps_argument_order():
+    form = read("(hit :patient musa :agent salma)")
+    assert form.name == "hit"
+    assert list(form.args.items()) == [("patient", "musa"), ("agent", "salma")]
+
+
+def test_read_nested_forms():
+    form = read("(say :agent musa :message (hit :agent salma :patient isa))")
+    assert form == Form(
+        "say",
+        {"agent": "musa", "message": Form("hit", {"agent": "salma", "patient": "isa"})},
+    )
+
+
+@pytest.mark.parametrize(
+    ("lisp", "tokens"),
+    [
+        ("(hit :agent salma)", ["(", "hit", ":agent", "salma", ")"]),
+        # Parentheses split from words even with no space beside them.
+        ("(say :message(hit))", ["(", "say", ":message", "(", "hit", ")", ")"]),
+        ("  (rain)\n", ["(", "rain", ")"]),
+        ("", []),
+    ],
+)
+def test_tokenize(lisp, tokens):
+    assert tokenize(lisp) == tokens
+
+
+@pytest.mark.parametrize(
+    ("lisp", "js"),
+    [
+        # A sentence inside a sentence: what Musa said is itself a call.
+        (
+            "(say :agent musa :message (hit :agent salma :patient isa))",
+            "say({agent: musa, message: hit({agent: salma, patient: isa})});",
+        ),
+        # Two levels down, and a nested form with no arguments.
+        (
+            "(think :agent salma :thought (say :agent musa :message (rain)))",
+            "think({agent: salma, thought: say({agent: musa, message: rain({})})});",
+        ),
+        # The nested form can come first; the order is kept as written.
+        (
+            "(say :message (hit :agent salma :patient isa) :agent musa)",
+            "say({message: hit({agent: salma, patient: isa}), agent: musa});",
+        ),
+    ],
+)
+def test_nested_forms(lisp, js):
+    assert to_javascript(lisp) == js
 
 
 def test_form_with_no_arguments():
@@ -81,7 +125,13 @@ def test_whitespace_around_the_form_is_ignored():
         ("(hit :agent salma :agent musa)", "given twice"),
         ("(hit : salma)", "not a JavaScript identifier"),
         ("(hit :agent سلمى)", "not a JavaScript identifier"),
-        ("(hit :agent (salma))", "not a JavaScript identifier"),
+        ("((hit) :agent salma)", "expected a word, got a form"),
+        ("(hit (:agent) salma)", "expected a keyword"),
+        ("(hit :agent salma", "missing"),
+        ("(say :message (hit :agent salma)", "missing"),
+        ("(hit :agent salma))", "after the form"),
+        ("(hit) (hit)", "after the form"),
+        ("", "not a form"),
     ],
 )
 def test_bad_forms_are_refused(lisp, message):
@@ -103,25 +153,35 @@ def test_output_runs_in_node(sentence, lisp, js):
         text=True,
         check=True,
     ).stdout
-    _, args = parse_form(lisp)
+    args = read(lisp).args
     assert out == f"{args['agent']} hit {args['patient']}\n"
 
 
-def test_cli_prints_both_stages(capsys):
-    assert main(["ضربت موسى سلمى"]) == 0
-    assert capsys.readouterr().out == (
-        "(hit :agent salma :patient musa)\nhit({agent: salma, patient: musa});\n"
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_nested_output_runs_in_node():
+    # The inner call runs first and its result becomes the outer argument.
+    prelude = (
+        'const salma = "salma", musa = "musa", isa = "isa";\n'
+        "function hit({agent, patient}) { return `${agent} hit ${patient}`; }\n"
+        "function say({agent, message}) { console.log(`${agent} said: ${message}`); }\n"
     )
+    js = to_javascript("(say :agent musa :message (hit :agent salma :patient isa))")
+    out = subprocess.run(
+        ["node", "-e", prelude + js], capture_output=True, text=True, check=True
+    ).stdout
+    assert out == "musa said: salma hit isa\n"
+
+
+def test_other_verbs_compile_through_the_parser():
+    # Stage 1 is the parser: semantics puts Musa first although he is named last.
+    assert to_lisp("أكل الخبز موسى") == "(eat :agent musa :patient bread)"
 
 
 @pytest.mark.parametrize(
-    ("argv", "code", "message"),
-    [
-        ([], 2, "usage"),
-        (["ضربت موسى"], 1, "three words"),
-        (["أكل موسى سلمى"], 1, "unknown word"),
-    ],
+    ("sentence", "status"),
+    [("ضربت موسى عيسى", "ungrammatical")],
 )
-def test_cli_errors(capsys, argv, code, message):
-    assert main(argv) == code
-    assert message in capsys.readouterr().err
+def test_sentences_without_a_winner_do_not_compile(sentence, status):
+    """The compiler stops rather than guess at what the sentence means."""
+    with pytest.raises(ValueError, match=status):
+        to_lisp(sentence)

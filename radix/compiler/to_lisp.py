@@ -1,19 +1,22 @@
-from radix.tokenizer import tokenize
+"""Stage 1: an Arabic sentence in, a Lisp form out.
 
-GENDER = {"موسى": "m", "سلمى": "f"}
-NAMES = {"موسى": "musa", "سلمى": "salma"}
-VERBS = {"ضرب": "hit"}
+The parser decides who did what; this stage only writes it down:
+
+    ضربت موسى سلمى  ->  (hit :agent salma :patient musa)
+
+A sentence the parser cannot settle, ambiguous or ungrammatical, does not
+compile. The compiler would rather stop than guess at the meaning.
+"""
+
+from __future__ import annotations
+
+from radix.syntax import parse
 
 
-def find_roles(sentence):
-    words = tokenize(sentence)
-    verb, first_noun, second_noun = words
-    feminine = verb.endswith("ت")
-
-    if feminine and GENDER[second_noun] == "f":
-        agent, patient = second_noun, first_noun
-    else:
-        agent, patient = first_noun, second_noun
-
-    stem = verb.removesuffix("ت")
-    return f"({VERBS[stem]} :agent {NAMES[agent]} :patient {NAMES[patient]})"
+def to_lisp(sentence: str) -> str:
+    result = parse(sentence)
+    if result.best is None:
+        raise ValueError(f"cannot compile a sentence that is {result.status.value}")
+    verb = result.sentence.verb.verb.gloss
+    agent, patient = result.best.subject.noun.gloss, result.best.object.noun.gloss
+    return f"({verb} :agent {agent} :patient {patient})"
