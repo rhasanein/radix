@@ -43,3 +43,16 @@ musa hit salma
 ```
 
 same three words, and the ت is the only difference.
+
+## reported speech
+قال takes a speaker and then a whole sentence, so the arabic can nest too:
+
+```
+$ python -m radix compile "قال موسى ضربت سلمى عيسى"
+(say :agent musa :message (hit :agent salma :patient isa))
+say({agent: musa, message: hit({agent: salma, patient: isa})});
+$ python -m radix run "قال موسى قالت سلمى أكل الخبز زيد"
+musa said: salma said: zaid ate bread
+```
+
+قالت needs a feminine speaker, same as ضربت.
