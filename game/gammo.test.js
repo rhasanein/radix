@@ -6,7 +6,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { SHAPES, scan, shapes, weight, maria } = require("./gammo.js");
+const { SHAPES, WORDS, HEAVIER, scan, shapes, weight, heavier, maria } = require("./gammo.js");
 
 test("the kin words scan as Raghad wrote them", () => {
   // one consonant names the person, -ah makes it kin: a light cord
@@ -66,4 +66,26 @@ test("shapes outside the six are refused", () => {
   assert.throws(() => shapes("o/o"), /starts on a moving letter/);
   assert.throws(() => shapes("/////o"), /not one of the six shapes/);
   assert.throws(() => shapes("///"), /not one of the six shapes/);
+});
+
+test("every word in the lexicon is made of the six shapes", () => {
+  for (const word of Object.keys(WORDS)) {
+    assert.ok(shapes(scan(word)).length > 0, word);
+  }
+});
+
+test("a heavier word is one beat further from the moment", () => {
+  for (const [light, heavy] of Object.entries(HEAVIER)) {
+    assert.ok(light in WORDS && heavy in WORDS, `${light} and ${heavy} need meanings`);
+    assert.equal(weight(heavy), weight(light) + 1, `${light} -> ${heavy}`);
+    assert.equal(heavy[0], light[0], "the word keeps its first consonant");
+  }
+  assert.equal(heavier("qah"), "qahii");
+  assert.equal(heavier("nam"), "nawam");
+  assert.throws(() => heavier("mah"), /mah has no heavier form/);
+});
+
+test("no two words mean the same thing", () => {
+  const meanings = Object.values(WORDS);
+  assert.equal(new Set(meanings).size, meanings.length);
 });

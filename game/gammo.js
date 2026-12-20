@@ -62,11 +62,38 @@ function weight(word) {
   return scan(word).length;
 }
 
+// The words so far, with what they mean. The kin words are Raghad's own:
+// one consonant names the person and -ah makes it kin.
+const WORDS = {
+  mah: "mama",
+  bah: "baba",
+  qah: "sister",
+  sah: "brother",
+  qahii: "daughter",
+  sahii: "son",
+  nam: "slept, one night",
+  nawam: "slept for years",
+};
+
+// Each word and the same word one step further from the moment: one
+// generation down, or further back in time.
+const HEAVIER = {
+  qah: "qahii",
+  sah: "sahii",
+  nam: "nawam",
+};
+
+// heavier("qah") is "qahii". Throws on a word with no heavier form yet.
+function heavier(word) {
+  if (!(word in HEAVIER)) throw new Error(`${word} has no heavier form`);
+  return HEAVIER[word];
+}
+
 // Maria says d and k as t.
 function maria(word) {
   return word.replace(/[dk]/g, "t");
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { CONSONANTS, VOWELS, SHAPES, scan, shapes, weight, maria };
+  module.exports = { CONSONANTS, VOWELS, SHAPES, WORDS, HEAVIER, scan, shapes, weight, heavier, maria };
 }
