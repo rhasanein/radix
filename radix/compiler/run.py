@@ -9,6 +9,11 @@ function that says, in English, who did it to whom.
     run_sentence("ضرب موسى سلمى")   ->  "musa hit salma"
 
 The same three words give two programs, and the ت is the only difference.
+
+`say` is defined too, for reported speech, and its message is whatever the
+inner call returned:
+
+    run_sentence("قال موسى ضربت سلمى عيسى")  ->  "musa said: salma hit isa"
 """
 
 from __future__ import annotations
@@ -44,6 +49,9 @@ def prelude(lexicon: Lexicon | None = None) -> str:
             f"function {verb.gloss}({{agent, patient}}) "
             f"{{ return `${{agent}} {past} ${{patient}}`; }}"
         )
+    lines.append(
+        "function say({agent, message}) { return `${agent} said: ${message}`; }"
+    )
     return "\n".join(lines) + "\n"
 
 

@@ -39,6 +39,9 @@ def test_every_verb_has_a_past_tense():
         ("أكل الخبز موسى", "musa ate bread"),
         # Case: the tanween alif marks خالدا as the object.
         ("ساعد خالدا زيد", "zaid helped khalid"),
+        # Reported speech: the inner call runs first and becomes the message.
+        ("قال موسى ضربت سلمى عيسى", "musa said: salma hit isa"),
+        ("قال موسى قالت سلمى أكل الخبز زيد", "musa said: salma said: zaid ate bread"),
     ],
 )
 def test_sentence_runs(sentence, said):
@@ -47,9 +50,9 @@ def test_sentence_runs(sentence, said):
 
 @needs_node
 def test_a_failing_program_is_an_error():
-    # say is not in the lexicon, so the prelude does not define it.
-    with pytest.raises(ValueError, match="say is not defined"):
-        run_javascript("say({agent: musa, patient: salma});")
+    # sing is not in the lexicon, so the prelude does not define it.
+    with pytest.raises(ValueError, match="sing is not defined"):
+        run_javascript("sing({agent: musa, patient: salma});")
 
 
 def test_running_without_node_is_an_error(monkeypatch):
