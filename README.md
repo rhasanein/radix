@@ -31,3 +31,15 @@ output: a javascript function call
 test: (hit :agent salma :patient musa) -> hit({agent: salma, patient: musa});
 
 forms can nest, so a sentence can sit inside a sentence: (say :agent musa :message (hit :agent salma :patient isa)) -> say({agent: musa, message: hit({agent: salma, patient: isa})});
+
+## running it
+`python -m radix run` compiles a sentence and runs the javascript in node. the lexicon defines the people and the verbs, so the program says who did what:
+
+```
+$ python -m radix run "ضربت موسى سلمى"
+salma hit musa
+$ python -m radix run "ضرب موسى سلمى"
+musa hit salma
+```
+
+same three words, and the ت is the only difference.

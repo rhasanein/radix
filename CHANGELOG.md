@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `python -m radix run "<sentence>"` compiles a sentence and runs it in node. A prelude built from the lexicon defines every noun and verb, so `ضربت موسى سلمى` prints `salma hit musa`.
 - Stage 2 reads nested forms: `(say :agent musa :message (hit :agent salma :patient isa))` compiles to `say({agent: musa, message: hit({agent: salma, patient: isa})});`. A missing or extra `)` is refused by name.
 - Stage 2 writes JavaScript: `(hit :agent salma :patient musa)` compiles to `hit({agent: salma, patient: musa});`.
 - Stage 2 refuses malformed forms with a `ValueError` that names the problem.
