@@ -51,5 +51,4 @@ Rejected: positional arguments, `hit(salma, musa)`. That ties the meaning to the
 - A bigger lexicon. `data/lexicon.json` has a handful of names, foods and verbs, found by spelling.
 - Stage 1 on top of `analyzer.py`, so a verb is found by its root and pattern instead of by spelling.
 - Sentences longer than a verb and two nouns.
-- A JavaScript runtime that defines the verbs and the people, so the output runs without a prelude written by hand.
 - The `api/` server.
