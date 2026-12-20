@@ -4,6 +4,7 @@ python -m radix parse "أكل الخبز موسى"              explain both rea
 python -m radix parse "أكل الخبز موسى" --without semantics
 python -m radix parse "أكل الخبز موسى" --json
 python -m radix compile "ضربت موسى سلمى"           print the Lisp, then the JavaScript
+python -m radix run "ضربت موسى سلمى"               run it in node: salma hit musa
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ import json
 import sys
 
 from radix.compiler import to_javascript, to_lisp
+from radix.compiler.run import run_sentence
 from radix.syntax import RANKING, parse
 from radix.syntax.models import Parse
 
@@ -24,6 +26,9 @@ def main(argv: list[str] | None = None) -> int:
             lisp = to_lisp(args.sentence)
             print(lisp)
             print(to_javascript(lisp))
+            return 0
+        if args.command == "run":
+            print(run_sentence(args.sentence))
             return 0
         mechanisms = [m for m in RANKING if m not in args.without]
         result = parse(args.sentence, mechanisms)
@@ -83,6 +88,9 @@ def _arguments() -> argparse.ArgumentParser:
         "compile", help="compile a sentence to Lisp, then JavaScript"
     )
     c.add_argument("sentence")
+
+    r = commands.add_parser("run", help="compile a sentence and run it in node")
+    r.add_argument("sentence")
     return parser
 
 

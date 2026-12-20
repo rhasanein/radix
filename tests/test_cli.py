@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 
 import pytest
 
@@ -14,6 +15,17 @@ def test_compile_prints_both_stages(capsys):
     assert capsys.readouterr().out == (
         "(hit :agent salma :patient musa)\nhit({agent: salma, patient: musa});\n"
     )
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_run_prints_what_happened(capsys):
+    assert main(["run", "ضربت موسى سلمى"]) == 0
+    assert capsys.readouterr().out == "salma hit musa\n"
+
+
+def test_run_refuses_a_sentence_without_a_winner(capsys):
+    assert main(["run", "ضربت موسى عيسى"]) == 1
+    assert "ungrammatical" in capsys.readouterr().err
 
 
 def test_parse_explains_the_outcome_and_every_verdict(capsys):
