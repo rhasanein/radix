@@ -18,29 +18,26 @@ const SHAPES = {
   "////o": "fasila kubra",
 };
 
-// "qahii" -> "//o". Throws on a letter gammo does not have, or on a vowel
-// standing alone (at the start of a word, or a third vowel in a row).
-function scan(word) {
-  let beats = "";
-  for (let i = 0; i < word.length; i++) {
-    const ch = word[i];
+// The mark each letter carries: "/" for moving, "o" for still, and "" for a
+// short vowel, which is not a beat of its own (it made its consonant move).
+// marks("qahii") is ["/", "", "/", "", "o"]. Throws on a letter gammo does
+// not have, or on a vowel standing alone (at the start of a word, or a third
+// vowel in a row).
+function marks(word) {
+  return [...word].map((ch, i) => {
     const prev = word[i - 1];
-    if (CONSONANTS.includes(ch)) {
-      beats += VOWELS.includes(word[i + 1]) ? "/" : "o";
-    } else if (VOWELS.includes(ch)) {
-      if (prev === undefined) throw new Error(`${word}: no vowel stands alone`);
-      if (VOWELS.includes(prev)) {
-        if (prev !== ch || VOWELS.includes(word[i - 2])) {
-          throw new Error(`${word}: no vowel stands alone`);
-        }
-        beats += "o"; // the held half of a long vowel
-      }
-      // a short vowel is not a beat of its own: it made its consonant move
-    } else {
-      throw new Error(`${word}: gammo has no "${ch}"`);
-    }
-  }
-  return beats;
+    if (CONSONANTS.includes(ch)) return VOWELS.includes(word[i + 1]) ? "/" : "o";
+    if (!VOWELS.includes(ch)) throw new Error(`${word}: gammo has no "${ch}"`);
+    if (prev === undefined) throw new Error(`${word}: no vowel stands alone`);
+    if (!VOWELS.includes(prev)) return "";
+    if (prev !== ch || VOWELS.includes(word[i - 2])) throw new Error(`${word}: no vowel stands alone`);
+    return "o"; // the held half of a long vowel
+  });
+}
+
+// "qahii" -> "//o": the word's beats, its marks read in a row.
+function scan(word) {
+  return marks(word).join("");
 }
 
 // "//o/o" -> ["//o", "/o"]. Each still letter closes a shape; a moving
@@ -95,5 +92,5 @@ function maria(word) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { CONSONANTS, VOWELS, SHAPES, WORDS, HEAVIER, scan, shapes, weight, heavier, maria };
+  module.exports = { CONSONANTS, VOWELS, SHAPES, WORDS, HEAVIER, marks, scan, shapes, weight, heavier, maria };
 }

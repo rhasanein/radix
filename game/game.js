@@ -25,9 +25,22 @@ function showStrip(panels) {
   return strip;
 }
 
-function question(ask) {
+// A gammo word with its moving and still marks drawn under each letter.
+function weighed(word) {
+  const letters = [...word]
+    .map((ch, i) => `<span class="letter">${esc(ch)}<i>${marks(word)[i] || "&nbsp;"}</i></span>`)
+    .join("");
+  return `<span class="weighed" title="${esc(scan(word))}">${letters}</span>`;
+}
+
+// How to show a word: weighed if the planet speaks gammo, plain otherwise.
+function spell(planet, text) {
+  return planet.speaks === "gammo" ? text.split(" ").map(weighed).join(" ") : esc(text);
+}
+
+function question(planet, ask) {
   return ask.say
-    ? `what does <b>${esc(ask.say)}</b> mean?`
+    ? `what does <b>${spell(planet, ask.say)}</b> mean?`
     : `how would the relay say “${esc(ask.means)}”?`;
 }
 
@@ -38,8 +51,8 @@ function showRelay(planet, solved, onSolved) {
   relay.className = "relay";
   relay.innerHTML = `
     <h2>${esc(planet.heading ?? `relay · ${planet.name}`)}</h2>
-    <dl>${puzzle.clues.map((c) => `<dt>${esc(c.say)}</dt><dd>${esc(c.means)}</dd>`).join("")}</dl>
-    <p class="question">${question(puzzle.ask)}</p>
+    <dl>${puzzle.clues.map((c) => `<dt>${spell(planet, c.say)}</dt><dd>${esc(c.means)}</dd>`).join("")}</dl>
+    <p class="question">${question(planet, puzzle.ask)}</p>
     <div class="options"></div>
     <p class="hint" hidden></p>
     <p class="solved" hidden></p>`;

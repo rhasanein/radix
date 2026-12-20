@@ -6,7 +6,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { SHAPES, WORDS, HEAVIER, scan, shapes, weight, heavier, maria } = require("./gammo.js");
+const { SHAPES, WORDS, HEAVIER, marks, scan, shapes, weight, heavier, maria } = require("./gammo.js");
 
 test("the kin words scan as Raghad wrote them", () => {
   // one consonant names the person, -ah makes it kin: a light cord
@@ -88,4 +88,10 @@ test("a heavier word is one beat further from the moment", () => {
 test("no two words mean the same thing", () => {
   const meanings = Object.values(WORDS);
   assert.equal(new Set(meanings).size, meanings.length);
+});
+
+test("each letter carries its own mark", () => {
+  assert.deepEqual(marks("qahii"), ["/", "", "/", "", "o"]);
+  assert.deepEqual(marks("hammat"), ["/", "", "o", "/", "", "o"]);
+  for (const word of Object.keys(WORDS)) assert.equal(marks(word).length, word.length);
 });

@@ -100,6 +100,25 @@ header p, footer p {
   letter-spacing: 1px;
 }
 
+/* a gammo word, each letter with its moving (/) or still (o) mark under it */
+.weighed {
+  display: inline-flex;
+  gap: 1px;
+}
+
+.weighed .letter {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.1;
+}
+
+.weighed i {
+  font-style: normal;
+  font-size: 0.75em;
+  color: #555;
+}
+
 /* the relay's question: a terminal panel that spans the strip */
 .relay {
   background: white;
