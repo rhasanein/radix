@@ -6,7 +6,7 @@ a research toolkit investigating the relationships among language, cognition, an
 # what's here
 - `experiment/`: v0, the shape-matching game from the 195w report
 - `radix/`: the compiler (arabic → lisp → javascript)
-- planets: the alice and bob game (planned)
+- `game/`: gammo, an ink-comic game you read by decoding a language built on al-khalil's moving and still letters
 
 # research directions
 syntax and semantics, linguistically informed data structures, language and cognition
