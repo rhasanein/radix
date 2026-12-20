@@ -43,6 +43,14 @@ test("analyze refuses words the language cannot make", () => {
   assert.equal(analyze("misaval"), null); // svl has no tool form
 });
 
+test("the castle speaks gammo, and every word on it is a real gammo word", () => {
+  const { WORDS } = require("./gammo.js");
+  const castle = PLANETS[0];
+  assert.equal(castle.speaks, "gammo");
+  for (const clue of castle.puzzle.clues) assert.equal(WORDS[clue.say], clue.means);
+  assert.equal(WORDS[castle.puzzle.ask.say], castle.puzzle.answer);
+});
+
 for (const planet of PLANETS) {
   test(`the ${planet.name} puzzle has exactly one right answer`, () => {
     const { options, answer } = planet.puzzle;

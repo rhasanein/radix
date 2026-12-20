@@ -129,7 +129,79 @@ function ship(x, y, scale = 1, angle = -8) {
   </g>`;
 }
 
+
+// A cushion: a soft box with a seam and two tufted buttons.
+function cushion(x, y, w, h, fill = "#ddd") {
+  return `<g>
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(w, h) / 3}" fill="${fill}" stroke="black" stroke-width="2.5"/>
+    <rect x="${x + 5}" y="${y + 5}" width="${w - 10}" height="${h - 10}" rx="${Math.min(w, h) / 4}" fill="none" stroke="black" stroke-width="1" stroke-dasharray="2 3"/>
+    <circle cx="${x + w / 3}" cy="${y + h / 2}" r="2"/>
+    <circle cx="${x + (2 * w) / 3}" cy="${y + h / 2}" r="2"/>
+  </g>`;
+}
+
+// A child at (x, y), from the shoulders up, looking toward `facing` (1 right, -1 left).
+// big is the older one, with a ponytail; the small one has a cowlick.
+function child(x, y, { big = true, facing = 1, lit = true } = {}) {
+  const r = big ? 22 : 18;
+  const skin = lit ? "white" : "#bbb";
+  const hair = big
+    ? `<path d="M${-r} -4 Q${-r} ${-r - 6} 0 ${-r - 4} Q${r} ${-r - 6} ${r} -4 Q${r * 0.4} ${-r * 0.7} ${-r} -4 Z" fill="#222"/>
+       <path d="M${-r * facing} -6 q${-14 * facing} 8 ${-8 * facing} 26" fill="none" stroke="#222" stroke-width="7" stroke-linecap="round"/>`
+    : `<path d="M${-r} -2 Q${-r} ${-r - 4} 0 ${-r - 2} Q${r} ${-r - 4} ${r} -2 Q0 ${-r * 0.6} ${-r} -2 Z" fill="#222"/>
+       <path d="M0 ${-r - 2} q4 -10 10 -8" fill="none" stroke="#222" stroke-width="3" stroke-linecap="round"/>`;
+  return `<g transform="translate(${x} ${y})">
+    <path d="M${-r * 1.6} ${r * 2.2} Q${-r * 1.4} ${r * 0.9} 0 ${r * 0.9} Q${r * 1.4} ${r * 0.9} ${r * 1.6} ${r * 2.2} Z" fill="#888" stroke="black" stroke-width="2.5"/>
+    <circle r="${r}" fill="${skin}" stroke="black" stroke-width="2.5"/>
+    ${hair}
+    <circle cx="${6 * facing}" cy="2" r="2.6"/><circle cx="${14 * facing}" cy="2" r="2.6"/>
+    <path d="M${6 * facing} 11 q${4 * facing} 4 ${8 * facing} 0" fill="none" stroke="black" stroke-width="2"/>
+  </g>`;
+}
+
 const SCENES = {
+  // the cushion castle in the living room, from outside
+  castle: () => `
+    <rect width="${W}" height="${H}" fill="#eee"/>
+    <rect x="22" y="112" width="50" height="58" fill="white" stroke="black" stroke-width="2.5"/>
+    <path d="M47 112 L47 170 M22 141 L72 141" stroke="black" stroke-width="2"/>
+    <path d="M0 188 L300 188" stroke="black" stroke-width="2.5"/>
+    <rect x="0" y="188" width="${W}" height="37" fill="#ccc"/>
+    <g transform="translate(110 47) scale(0.75)">
+      ${cushion(40, 70, 34, 58, "#bbb")}
+      ${cushion(196, 70, 34, 58, "#bbb")}
+      ${cushion(30, 126, 70, 62)}
+      ${cushion(168, 126, 70, 62)}
+      ${cushion(92, 96, 86, 34, "#888")}
+      <path d="M100 188 L100 150 Q135 120 170 150 L170 188 Z" fill="#222" stroke="black" stroke-width="2.5"/>
+      <path d="M213 70 L213 40 L236 48 L213 56" fill="white" stroke="black" stroke-width="2"/>
+      <path d="M110 96 Q135 60 160 96" fill="#ddd" stroke="black" stroke-width="2.5"/>
+    </g>`,
+
+  // inside the castle: a torch, two faces
+  inside: () => `
+    <rect width="${W}" height="${H}" fill="#222"/>
+    <path d="M108 225 L0 40 L0 0 L230 0 Z" fill="#f4f4f4"/>
+    ${cushion(-20, 186, 120, 50, "#888")}
+    ${cushion(200, 186, 120, 50, "#888")}
+    ${child(62, 150, { big: true, facing: 1 })}
+    ${child(150, 158, { big: false, facing: -1 })}
+    <rect x="98" y="196" width="20" height="34" rx="3" fill="#888" stroke="black" stroke-width="2"/>
+    <rect x="94" y="190" width="28" height="10" rx="2" fill="white" stroke="black" stroke-width="2"/>`,
+
+  // the sign on the castle door
+  sign: () => `
+    <rect width="${W}" height="${H}" fill="#eee"/>
+    ${cushion(-10, 20, 320, 220, "#ddd")}
+    <g transform="rotate(-4 150 130)">
+      <rect x="70" y="70" width="170" height="130" fill="white" stroke="black" stroke-width="2.5"/>
+      <path d="M84 96 L226 96 M84 128 L226 128 M84 160 L226 160" stroke="#bbb" stroke-width="1.5"/>
+      <text x="88" y="92" font-family="Lalezar, sans-serif" font-size="22">qah · sah</text>
+      <text x="88" y="124" font-family="Lalezar, sans-serif" font-size="22">qahii · sahii</text>
+      <text x="88" y="156" font-family="Lalezar, sans-serif" font-size="22">mah · bah</text>
+      <path d="M150 62 L150 78" stroke="black" stroke-width="3"/><circle cx="150" cy="62" r="5" fill="#888" stroke="black" stroke-width="2"/>
+    </g>`,
+
   sky: () => `
     <rect width="${W}" height="${H}" fill="#f4f4f4"/>
     ${stars(40, 7, "#bbb")}

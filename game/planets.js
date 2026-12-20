@@ -5,6 +5,7 @@
 // relay's question in its own language. The last node is Bob's planet.
 
 const lang = typeof module !== "undefined" ? require("./language.js") : { word, meaning };
+const gammo = typeof module !== "undefined" ? require("./gammo.js") : { WORDS };
 
 // say("klv.past", "svl.doer") is "kalav saavil"
 function say(...terms) {
@@ -23,7 +24,37 @@ function clue(terms, english) {
   return { say: say(...list), means: english ?? means(list[0]) };
 }
 
+// A gammo clue: the word and what it means, from gammo's lexicon.
+function kin(word) {
+  return { say: word, means: gammo.WORDS[word] };
+}
+
 const PLANETS = [
+  {
+    name: "castle",
+    heading: "the door of the castle",
+    speaks: "gammo",
+    strip: [
+      {
+        scene: "castle",
+        caption: "the living room, a long time ago. two children built a castle out of every cushion in the house.",
+      },
+      {
+        scene: "inside",
+        caption: "inside, time stopped at one moment. they speak gammo, and gammo only has the past.",
+        speech: "qah! sah!",
+      },
+      { scene: "sign", caption: "a sign on the door. you only get in if you can read it." },
+    ],
+    puzzle: {
+      clues: [kin("qah"), kin("sah"), kin("qahii")],
+      ask: { say: "sahii" },
+      options: [gammo.WORDS.sahii, gammo.WORDS.sah, gammo.WORDS.qahii, gammo.WORDS.bah],
+      answer: gammo.WORDS.sahii,
+      hint: "qah became qahii, one beat heavier. what did that do to 'sister'?",
+      solved: "son. a heavier word is further from the moment: one generation down.",
+    },
+  },
   {
     name: "kelo",
     strip: [

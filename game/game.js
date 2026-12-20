@@ -37,7 +37,7 @@ function showRelay(planet, solved, onSolved) {
   const relay = document.createElement("section");
   relay.className = "relay";
   relay.innerHTML = `
-    <h2>relay · ${esc(planet.name)}</h2>
+    <h2>${esc(planet.heading ?? `relay · ${planet.name}`)}</h2>
     <dl>${puzzle.clues.map((c) => `<dt>${esc(c.say)}</dt><dd>${esc(c.means)}</dd>`).join("")}</dl>
     <p class="question">${question(puzzle.ask)}</p>
     <div class="options"></div>
