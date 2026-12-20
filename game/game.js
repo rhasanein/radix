@@ -54,16 +54,16 @@ function showRelay(planet, solved, onSolved) {
     <dl>${puzzle.clues.map((c) => `<dt>${spell(planet, c.say)}</dt><dd>${esc(c.means)}</dd>`).join("")}</dl>
     <p class="question">${question(planet, puzzle.ask)}</p>
     <div class="options"></div>
-    <p class="hint" hidden></p>
-    <p class="solved" hidden></p>`;
+    <p class="hint" hidden></p>`;
 
   const options = relay.querySelector(".options");
   const finish = () => {
     relay.classList.add("done");
-    options.querySelectorAll("button").forEach((b) => (b.disabled = true));
-    const line = relay.querySelector(".solved");
-    line.textContent = puzzle.solved;
-    line.hidden = false;
+    relay.querySelector(".hint").hidden = true;
+    options.querySelectorAll("button").forEach((b) => {
+      b.disabled = true;
+      if (check(puzzle, b.textContent)) b.classList.add("right");
+    });
   };
 
   for (const option of puzzle.options) {
