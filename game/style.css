@@ -182,7 +182,13 @@ button.wrong {
   cursor: default;
 }
 
-.hint, .solved {
+button.right {
+  background: black;
+  color: white;
+  cursor: default;
+}
+
+.hint {
   margin: 12px 0 0;
   font-size: 19px;
 }

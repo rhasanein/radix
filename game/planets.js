@@ -52,7 +52,6 @@ const PLANETS = [
       options: [gammo.WORDS.sahii, gammo.WORDS.sah, gammo.WORDS.qahii, gammo.WORDS.bah],
       answer: gammo.WORDS.sahii,
       hint: "qah became qahii, one beat heavier. what did that do to 'sister'?",
-      solved: "son. a heavier word is further from the moment: one generation down.",
     },
   },
   {
@@ -75,7 +74,6 @@ const PLANETS = [
       options: [means("drm.doer"), means("drm.tool"), means("drm.result"), means("drm.past")],
       answer: means("drm.doer"),
       hint: "kalav and kaaliv share k, l and v. what did the long aa and the i do to 'spoke'?",
-      solved: "the aa…i shape makes the one who does it. kaaliv speaks; daarim travels.",
     },
   },
   {
@@ -91,7 +89,6 @@ const PLANETS = [
       options: [say("drm.tool"), say("drm.doer"), say("drm.result"), say("drm.mutual")],
       answer: say("drm.tool"),
       hint: "miklav is k-l-v poured into mi…a…: the thing you do it with. what do you travel with?",
-      solved: "midram. the thing you travel with. i could use one.",
     },
   },
   {
@@ -112,7 +109,6 @@ const PLANETS = [
       ],
       answer: say("hzn.past", "drm.doer"),
       hint: "first the verb, waited, then who did it, the traveler.",
-      solved: "hazan daarim. the traveler waited. bob has been waiting a long time.",
     },
   },
   {
@@ -128,7 +124,6 @@ const PLANETS = [
       options: [means("drm.mutual"), means("drm.past"), means("drm.doer"), means("drm.tool")],
       answer: means("drm.mutual"),
       hint: "ta…aa…a turned 'spoke' into 'spoke to each other'. do the same to 'traveled'.",
-      solved: "tadaaram: we travel toward each other. yes, bob. yes.",
     },
   },
 ];

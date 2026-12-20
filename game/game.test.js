@@ -57,7 +57,8 @@ for (const planet of PLANETS) {
     assert.equal(new Set(options).size, options.length, "options repeat");
     assert.equal(options.filter((o) => check(planet.puzzle, o)).length, 1);
     assert.ok(options.includes(answer));
-    assert.ok(planet.puzzle.hint && planet.puzzle.solved);
+    assert.ok(planet.puzzle.hint);
+    assert.equal(planet.puzzle.solved, undefined, "the game does not explain the answer");
   });
 }
 
