@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from radix.morphology.cells import Cell
+from radix.morphology.cells import Cell, all_cells
 
 Group = tuple[str, ...]
 Grouping = tuple[Group, ...]
@@ -41,3 +41,32 @@ class Language:
             if suffix:
                 pieces.append(suffix)
         return "-".join(pieces)
+
+    def paradigm(self, stem: str) -> dict[Cell, str]:
+        return {cell: self.inflect(stem, cell) for cell in all_cells()}
+
+    @property
+    def inventory(self) -> int:
+        """How many suffixes a learner has to memorize.
+
+        This grows as a sum of the group sizes for an agglutinative language
+        (3 + 1 + 1 = 5) and as their product for a fusional one (3 * 2 * 2 = 12).
+        """
+        return sum(1 for table in self.suffixes for suffix in table.values() if suffix)
+
+    def buildable_from_rest(self, cell: Cell) -> bool:
+        """Whether a learner who saw every other cell has seen each suffix here.
+
+        This is the held-out-cell test as a yes or no. Rathi, Hahn and Futrell
+        (2021) grade the same idea as the surprisal of the held-out form.
+        """
+        rest = {
+            suffix
+            for other in all_cells()
+            if other != cell
+            for suffix in self._suffixes(other)
+        }
+        return all(suffix in rest for suffix in self._suffixes(cell))
+
+    def _suffixes(self, cell: Cell) -> list[str]:
+        return self.inflect("", cell).split("-")[1:]

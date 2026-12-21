@@ -118,3 +118,36 @@ def test_the_middle_language_fuses_number_and_tense():
     middle = generate_languages(5, {"M": INTERMEDIATE})["M"]
     assert len(middle.inflect("dak", Cell("1", "pl", "past")).split("-")) == 3
     assert len(middle.inflect("dak", Cell("1", "sg", "present")).split("-")) == 2
+
+
+@pytest.mark.parametrize("language", [DAK_A, DAK_B])
+def test_a_new_verb_gets_twelve_different_forms(language):
+    forms = language.paradigm("pel")
+    assert list(forms) == all_cells()
+    assert len(set(forms.values())) == 12
+    assert all(form.startswith("pel") for form in forms.values())
+
+
+def test_inventory_grows_as_a_sum_or_a_product():
+    languages = generate_languages(
+        9, {"A": AGGLUTINATIVE, "M": INTERMEDIATE, "B": FUSIONAL}
+    )
+    assert languages["A"].inventory == 5
+    assert languages["M"].inventory == 6
+    assert languages["B"].inventory == 12
+
+
+def test_every_agglutinative_cell_can_be_built_from_the_rest():
+    assert all(DAK_A.buildable_from_rest(cell) for cell in all_cells())
+
+
+def test_no_fusional_cell_can_be_built_from_the_rest():
+    assert not any(DAK_B.buildable_from_rest(cell) for cell in all_cells())
+
+
+def test_the_middle_language_survives_one_held_out_cell():
+    # Holding out "we walked" still leaves "you (pl) walked", which carries
+    # the same pl-past suffix. Separating M from A needs a bigger hold-out,
+    # such as every pl-past cell at once.
+    middle = generate_languages(9, {"M": INTERMEDIATE})["M"]
+    assert all(middle.buildable_from_rest(cell) for cell in all_cells())
