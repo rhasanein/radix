@@ -12,6 +12,13 @@ from radix.morphology.generator import generate_pair, make_stems
 from radix.simulation.chain import run_chain
 from radix.simulation.learners import ExemplarLearner
 from radix.simulation.meanings import VERBS, Meaning, all_meanings, speak
+from radix.simulation.metrics import (
+    _distance,
+    compositionality,
+    distinct_words,
+    endings,
+    summarize,
+)
 
 
 def test_stems_are_distinct_and_three_letters():
@@ -77,3 +84,58 @@ def test_the_exemplar_learner_borrows_the_nearest_ending():
     # walk/1/sg/present shares the verb only; eat/2/pl/present shares person
     # and number, so its whole ending goes onto walk's stem
     assert ExemplarLearner().learn(seen, asked) == {asked[0]: "dak-so-ka"}
+
+
+def test_an_agglutinative_start_is_fully_compositional():
+    a, b = generate_pair(4)
+    assert compositionality(speak(a, 4)) == 1.0
+    assert compositionality(speak(b, 4)) == 0.0
+
+
+def test_endings_counts_what_follows_the_stem():
+    a, b = generate_pair(4)
+    assert endings(speak(a, 4)) == 12
+    assert endings(speak(b, 4)) == 12
+
+
+def test_merged_words_lower_distinct_words():
+    walk = Meaning("walk", Cell("1", "sg", "present"))
+    eat = Meaning("eat", Cell("1", "sg", "present"))
+    assert distinct_words({walk: "dak-mi", eat: "pel-mi"}) == 1.0
+    assert distinct_words({walk: "dak-mi", eat: "dak-mi"}) == 0.5
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "distance"),
+    [
+        ("dak", "dak", 0),
+        ("dak-mi", "dak-mu", 1),
+        ("dak", "", 3),
+        ("kitten", "sitting", 3),
+    ],
+)
+def test_edit_distance(a, b, distance):
+    assert _distance(a, b) == distance
+
+
+def test_a_summary_row_per_generation():
+    _, b = generate_pair(0)
+    rows = summarize(chain_of(b, ExemplarLearner(), generations=4))
+    assert [row["generation"] for row in rows] == [0, 1, 2, 3, 4]
+    assert "transmission_error" not in rows[0]
+    assert all(0 <= row["unseen_accuracy"] <= 1 for row in rows[1:])
+
+
+def test_a_collapsed_language_is_not_compositional():
+    # One word for everything: its pieces turn up everywhere, but it says
+    # nothing, so it scores zero.
+    words = {m: "dak-mi" for m in all_meanings(("walk",))}
+    assert compositionality(words) == 0.0
+
+
+def test_the_baseline_wears_an_agglutinative_language_down():
+    a, _ = generate_pair(0)
+    rows = summarize(chain_of(a, ExemplarLearner(), generations=8))
+    assert rows[0]["compositionality"] == 1.0
+    assert rows[-1]["compositionality"] < 0.5
+    assert rows[-1]["distinct_words"] < rows[0]["distinct_words"]
