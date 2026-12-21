@@ -58,7 +58,7 @@ musa said: salma said: zaid ate bread
 
 قالت needs a feminine speaker, same as ضربت.
 
-# 2. morphology study (started dec 20)
+# 2. morphology study
 does the shape of a word change how people and ai agents learn a language's rules? learners see some forms of an invented verb and are asked for the ones they never saw.
 
 ```
