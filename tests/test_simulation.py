@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import json
 from itertools import pairwise
 from random import Random
+from types import SimpleNamespace
 
 import pytest
 
 from radix.morphology import Cell
 from radix.morphology.generator import generate_pair, make_stems
 from radix.simulation.chain import run_chain
+from radix.simulation.claude import ClaudeLearner, estimate, parse
 from radix.simulation.learners import ExemplarLearner
 from radix.simulation.meanings import VERBS, Meaning, all_meanings, speak
 from radix.simulation.metrics import (
@@ -139,3 +142,67 @@ def test_the_baseline_wears_an_agglutinative_language_down():
     assert rows[0]["compositionality"] == 1.0
     assert rows[-1]["compositionality"] < 0.5
     assert rows[-1]["distinct_words"] < rows[0]["distinct_words"]
+
+
+class FakeClaude:
+    """Stands in for the API client: answers every meaning with `word`."""
+
+    def __init__(self, word="dak-mi", stop_reason="end_turn"):
+        self.word = word
+        self.stop_reason = stop_reason
+        self.requests = []
+        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self.create))
+
+    def create(self, **request):
+        self.requests.append(request)
+        asked = request["messages"][0]["content"].split("meanings:\n\n")[1].splitlines()
+        answer = {"words": [{"meaning": m, "word": self.word} for m in asked]}
+        return SimpleNamespace(
+            stop_reason=self.stop_reason,
+            content=[SimpleNamespace(type="text", text=json.dumps(answer))],
+            usage=SimpleNamespace(input_tokens=1_000, output_tokens=2_000),
+        )
+
+
+def test_claude_is_taught_the_seen_words_and_asked_every_meaning():
+    a, _ = generate_pair(0)
+    fake = FakeClaude()
+    learner = ClaudeLearner("claude-haiku-5-5", client=fake)
+    chain = chain_of(a, learner, generations=2)
+    assert len(fake.requests) == 2
+    text = fake.requests[0]["messages"][0]["content"]
+    assert all(f"{m.describe()}: {w}" in text for m, w in chain[1].seen.items())
+    assert set(chain[1].words.values()) == {"dak-mi"}
+
+
+def test_only_some_models_get_a_refusal_fallback():
+    a, _ = generate_pair(0)
+    cheap, dear = FakeClaude(), FakeClaude()
+    chain_of(a, ClaudeLearner("claude-haiku-5-5", client=cheap), generations=1)
+    chain_of(a, ClaudeLearner("claude-opus-5-5", client=dear), generations=1)
+    assert "fallbacks" not in cheap.requests[0]
+    assert dear.requests[0]["fallbacks"] == "default"
+
+
+def test_a_refusal_stops_the_chain():
+    a, _ = generate_pair(0)
+    learner = ClaudeLearner(
+        "claude-haiku-5-5", client=FakeClaude(stop_reason="refusal")
+    )
+    with pytest.raises(RuntimeError, match="refusal"):
+        chain_of(a, learner, generations=1)
+
+
+def test_a_missing_meaning_is_an_error():
+    asked = all_meanings(("walk",))
+    with pytest.raises(ValueError, match="no word"):
+        parse({"words": [{"meaning": asked[0].describe(), "word": "dak"}]}, asked)
+
+
+def test_cost_is_counted_from_reported_tokens():
+    a, _ = generate_pair(0)
+    learner = ClaudeLearner("claude-haiku-5-5", client=FakeClaude())
+    chain_of(a, learner, generations=3)
+    # 3 calls of 1,000 tokens in at $0.10/M and 2,000 out at $0.50/M
+    assert learner.cost == pytest.approx(3 * 0.0011)
+    assert estimate("claude-haiku-5-5", 3) == pytest.approx(3 * 0.00112)
