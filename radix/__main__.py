@@ -66,6 +66,12 @@ def chain(args: argparse.Namespace) -> int:
         if args.estimate:
             return 0
         learner = ClaudeLearner(args.model, args.effort)
+    about = {
+        "learner": args.learner,
+        "model": args.model,
+        "effort": args.effort if args.learner == "claude" else None,
+        "bottleneck": args.bottleneck,
+    }
     records = []
     # without --out the lines go nowhere, but are written the same way
     with open(args.out or os.devnull, "w", encoding="utf-8") as out:
@@ -78,6 +84,8 @@ def chain(args: argparse.Namespace) -> int:
             args.seed,
             progress=lambda text: print(text, file=sys.stderr, flush=True),
         ):
+            # every line says how it was made, so runs can be pooled later
+            record = {**about, **record}
             records.append(record)
             out.write(line(record))
             out.flush()

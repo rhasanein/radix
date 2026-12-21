@@ -102,3 +102,15 @@ def test_chain_reports_each_generation_as_it_goes(capsys):
         "fusional chain 0: generation 1 of 2",
         "fusional chain 0: generation 2 of 2",
     ]
+
+
+def test_each_saved_line_says_how_it_was_made(tmp_path, capsys):
+    out = tmp_path / "chains.jsonl"
+    assert (
+        main(["chain", "--generations", "1", "--bottleneck", "12", "--out", str(out)])
+        == 0
+    )
+    record = json.loads(out.read_text().splitlines()[0])
+    assert record["learner"] == "exemplar"
+    assert record["bottleneck"] == 12
+    assert record["model"] is None

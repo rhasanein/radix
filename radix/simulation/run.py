@@ -59,9 +59,10 @@ def run_chains(
 
 def table(records: list[dict[str, Any]]) -> str:
     """The metrics as aligned text, one line per generation."""
-    columns = ["start", "chain", "generation", "compositionality", "distinct_words"]
+    columns = ["start", "chain", "generation", "compositionality", "topsim"]
+    columns += ["distinct_words"]
     columns += ["endings", "unseen_accuracy", "transmission_error"]
-    widths = [max(len(c), 13) for c in columns]
+    widths = [13 if c == "start" else max(len(c), 6) for c in columns]
     lines = ["  ".join(f"{c:>{w}}" for c, w in zip(columns, widths))]
     for r in records:
         cells = (_cell(r.get(c, "")) for c in columns)

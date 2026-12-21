@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from itertools import combinations
 
 from radix.simulation.chain import Generation, Words
 
@@ -25,6 +26,25 @@ def compositionality(words: Words) -> float:
     return sum(_buildable(m, words) for m in unique) / len(words)
 
 
+def topographic_similarity(words: Words) -> float:
+    """How well distances between meanings predict distances between words.
+
+    For every pair of meanings, count the features they differ in (verb,
+    person, number, tense) and the edits between their words, then take the
+    rank correlation of the two. Unlike `compositionality`, this needs no
+    hyphens: a language that marks tense by its vowel (bu/be, mu/me) scores
+    high even when each ending is a single piece. Near 1 means similar
+    meanings get similar words.
+    """
+    meaning_gaps, word_gaps = [], []
+    for (m1, w1), (m2, w2) in combinations(words.items(), 2):
+        meaning_gaps.append(
+            (m1.verb != m2.verb) + sum(a != b for a, b in zip(m1.cell, m2.cell))
+        )
+        word_gaps.append(_distance(_bare(w1), _bare(w2)))
+    return _correlation(_ranks(meaning_gaps), _ranks(word_gaps))
+
+
 def distinct_words(words: Words) -> float:
     """1.0 if every meaning has its own word; lower once words merge."""
     return len(set(words.values())) / len(words)
@@ -40,15 +60,19 @@ def unseen_accuracy(generation: Generation, before: Generation) -> float:
     unseen = [m for m in generation.words if m not in generation.seen]
     if not unseen:
         return 1.0
-    return sum(generation.words[m] == before.words[m] for m in unseen) / len(unseen)
+    same = sum(_bare(generation.words[m]) == _bare(before.words[m]) for m in unseen)
+    return same / len(unseen)
 
 
 def transmission_error(before: Words, after: Words) -> float:
-    """Mean edit distance between a word and its next version, scaled to 0..1."""
-    total = sum(
-        _distance(before[m], after[m]) / max(len(before[m]), len(after[m]))
-        for m in before
-    )
+    """Mean edit distance between a word and its next version, scaled to 0..1.
+
+    Hyphens are ignored, so dropping them changes nothing.
+    """
+    total = 0.0
+    for m in before:
+        a, b = _bare(before[m]), _bare(after[m])
+        total += _distance(a, b) / max(len(a), len(b), 1)
     return total / len(before)
 
 
@@ -59,6 +83,7 @@ def summarize(chain: list[Generation]) -> list[dict[str, float | int]]:
         row: dict[str, float | int] = {
             "generation": generation.number,
             "compositionality": round(compositionality(generation.words), 3),
+            "topsim": round(topographic_similarity(generation.words), 3),
             "distinct_words": round(distinct_words(generation.words), 3),
             "endings": endings(generation.words),
         }
@@ -91,3 +116,32 @@ def _distance(a: str, b: str) -> int:
                 min(row[j] + 1, row[j - 1] + 1, previous + (x != y)),
             )
     return row[-1]
+
+
+def _bare(word: str) -> str:
+    return word.replace("-", "")
+
+
+def _ranks(values: list[int]) -> list[float]:
+    """Ranks from 0, ties sharing their average rank (as in Spearman's rho)."""
+    order = sorted(range(len(values)), key=values.__getitem__)
+    ranks = [0.0] * len(values)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and values[order[j + 1]] == values[order[i]]:
+            j += 1
+        for k in range(i, j + 1):
+            ranks[order[k]] = (i + j) / 2
+        i = j + 1
+    return ranks
+
+
+def _correlation(xs: list[float], ys: list[float]) -> float:
+    """Pearson correlation; 0.0 when either side never varies."""
+    n = len(xs)
+    mx, my = sum(xs) / n, sum(ys) / n
+    sxy = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+    sx = sum((x - mx) ** 2 for x in xs) ** 0.5
+    sy = sum((y - my) ** 2 for y in ys) ** 0.5
+    return sxy / (sx * sy) if sx and sy else 0.0

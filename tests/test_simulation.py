@@ -21,6 +21,8 @@ from radix.simulation.metrics import (
     distinct_words,
     endings,
     summarize,
+    topographic_similarity,
+    transmission_error,
 )
 
 
@@ -206,3 +208,31 @@ def test_cost_is_counted_from_reported_tokens():
     # 3 calls of 1,000 tokens in at $0.10/M and 2,000 out at $0.50/M
     assert learner.cost == pytest.approx(3 * 0.0011)
     assert estimate("claude-haiku-5-5", 3) == pytest.approx(3 * 0.00112)
+
+
+def test_topsim_is_high_for_parts_and_low_for_wholes():
+    a, b = generate_pair(4)
+    assert topographic_similarity(speak(a, 4)) > 0.7
+    assert topographic_similarity(speak(b, 4)) < 0.6
+
+
+def test_topsim_sees_structure_inside_a_syllable():
+    # A fusional ending whose vowel marks tense, as Claude's chains drifted
+    # to: compositionality can't see it, topsim can.
+    vowel = {"present": "u", "past": "e"}
+    consonant = dict(zip([(p, n) for p in "123" for n in ("sg", "pl")], "bmnspt"))
+    words = {
+        m: f"tor-{consonant[m.cell.person, m.cell.number]}{vowel[m.cell.tense]}"
+        for m in all_meanings(("walk",))
+    }
+    arbitrary = speak(generate_pair(4)[1], 4)
+    walk_only = {m: w for m, w in arbitrary.items() if m.verb == "walk"}
+    assert compositionality(words) == 0.0
+    assert topographic_similarity(words) > topographic_similarity(walk_only)
+
+
+def test_dropping_hyphens_is_not_a_change():
+    _, b = generate_pair(0)
+    before = speak(b, 0)
+    after = {m: w.replace("-", "") for m, w in before.items()}
+    assert transmission_error(before, after) == 0.0
