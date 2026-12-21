@@ -1,4 +1,4 @@
-# iterated learning, first run (dec 20)
+# iterated learning, first run
 
 ```
 python -m radix chain --learner claude --model claude-haiku-5-5 --chains 3 --bottleneck 12 --out chains.jsonl
