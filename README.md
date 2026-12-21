@@ -6,6 +6,7 @@ a research toolkit investigating the relationships among language, cognition, an
 # what's here
 - `experiment/`: v0, the shape-matching game from the 195w report
 - `radix/`: the compiler (arabic → lisp → javascript)
+- `radix/morphology/`: invented verb languages for a study of how word structure shapes learning, in people and in claude
 - `game/`: gammo, an ink-comic game you read by decoding a language built on al-khalil's moving and still letters
 
 # research directions
@@ -56,3 +57,16 @@ musa said: salma said: zaid ate bread
 ```
 
 قالت needs a feminine speaker, same as ضربت.
+
+# 2. morphology study (started dec 20)
+does the shape of a word change how people and ai agents learn a language's rules? learners see some forms of an invented verb and are asked for the ones they never saw.
+
+```
+                     agglutinative     fusional
+I walk               dak-mi            dak-zo
+we walk              dak-mi-ka         dak-ru
+I walked             dak-mi-tu         dak-fe
+we walked            dak-mi-ka-tu      dak-li
+```
+
+a learner of the first can build "we walked" from pieces; a learner of the second can't. `generate_pair(seed)` makes a new pair of languages like these, so the study can run on many of them. the idea of fusion as a held-out-cell test comes from [rathi, hahn and futrell (2021)](https://aclanthology.org/2021.emnlp-main.793/).
