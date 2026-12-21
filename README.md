@@ -1,5 +1,5 @@
 <img src="assets/logo.svg" width="320" alt="radix">
-a research toolkit investigating the relationships among language, cognition, and computation, utilizing arabic as a lens
+a research toolkit investigating the relationships among language, cognition, and computation, occasionally utilizing arabic as a lens
 
 **why radix exists:** [symsys 195w report](docs/symsys195w-report.md) · **play the experiment:** [rhasanein.github.io/radix/experiment](https://rhasanein.github.io/radix/experiment/)
 
