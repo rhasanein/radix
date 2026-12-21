@@ -7,6 +7,7 @@ a research toolkit investigating the relationships among language, cognition, an
 - `experiment/`: v0, the shape-matching game from the 195w report
 - `radix/`: the compiler (arabic → lisp → javascript)
 - `radix/morphology/`: invented verb languages for a study of how word structure shapes learning, in people and in claude
+- `radix/simulation/`: iterated learning, where a language is passed down a chain of learners (claude, or a free baseline)
 - `game/`: gammo, an ink-comic game you read by decoding a language built on al-khalil's moving and still letters
 
 # research directions
@@ -70,3 +71,21 @@ we walked            dak-mi-ka-tu      dak-li
 ```
 
 a learner of the first can build "we walked" from pieces; a learner of the second can't. `generate_pair(seed)` makes a new pair of languages like these, so the study can run on many of them. the idea of fusion as a held-out-cell test comes from [rathi, hahn and futrell (2021)](https://aclanthology.org/2021.emnlp-main.793/).
+
+## iterated learning
+a language passed down a chain: each learner is taught half of the previous learner's words and has to say all 48 (4 verbs × 12 cells). what it can't remember it rebuilds, and the next learner inherits the rebuilt version. the question is which starting structure survives, and what claude turns a fusional language into.
+
+```
+python -m radix chain                    # free: a baseline learner that never splits endings
+python -m radix chain --learner claude --model claude-haiku-5-5 --chains 5 --estimate
+150 calls to claude-haiku-5-5, about $0.17
+python -m radix chain --learner claude --model claude-haiku-5-5 --chains 5 --out chains.jsonl
+```
+
+claude runs need `pip install -e ".[claude]"` and an api key (`ant auth login`, or set `ANTHROPIC_API_KEY`). each generation reports:
+- compositionality: share of words that could be rebuilt with their whole cell hidden (words shared by two meanings don't count)
+- distinct_words: 1.0 when every meaning has its own word
+- unseen_accuracy: how often a learner rebuilt a word it was never taught exactly as it was
+- transmission_error: how far words moved from one generation to the next
+
+the baseline wears every start down into a few words; whether claude does better is the experiment. the design follows kirby, cornish and smith (2008) with people and [kouwenhoven et al. (2024)](https://arxiv.org/abs/2412.07646) with llm agents.
