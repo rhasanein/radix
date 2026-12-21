@@ -7,8 +7,14 @@ from random import Random
 import pytest
 
 from radix.morphology import FEATURES, Cell, all_cells
-from radix.morphology.generator import CONSONANTS, VOWELS, make_syllables
-from radix.morphology.languages import AGGLUTINATIVE, FUSIONAL, Language
+from radix.morphology.generator import (
+    CONSONANTS,
+    VOWELS,
+    generate_languages,
+    generate_pair,
+    make_syllables,
+)
+from radix.morphology.languages import AGGLUTINATIVE, FUSIONAL, INTERMEDIATE, Language
 
 
 def test_cells_follow_the_features():
@@ -82,3 +88,33 @@ FIRST_TABLE = [
 def test_first_table(cell, a, b):
     assert DAK_A.inflect("dak", cell) == a
     assert DAK_B.inflect("dak", cell) == b
+
+
+def suffixes_of(language):
+    return {s for table in language.suffixes for s in table.values() if s}
+
+
+def test_same_seed_same_languages():
+    assert generate_pair(3) == generate_pair(3)
+    assert generate_pair(3) != generate_pair(4)
+
+
+def test_languages_share_no_syllable():
+    a, b = generate_pair(3)
+    assert not suffixes_of(a) & suffixes_of(b)
+
+
+def test_generated_forms_have_the_shape_of_their_language():
+    a, b = generate_pair(5)
+    we_walked = Cell("1", "pl", "past")
+    i_walk = Cell("1", "sg", "present")
+    assert len(a.inflect("dak", we_walked).split("-")) == 4
+    assert len(a.inflect("dak", i_walk).split("-")) == 2
+    assert len(b.inflect("dak", we_walked).split("-")) == 2
+    assert len(b.inflect("dak", i_walk).split("-")) == 2
+
+
+def test_the_middle_language_fuses_number_and_tense():
+    middle = generate_languages(5, {"M": INTERMEDIATE})["M"]
+    assert len(middle.inflect("dak", Cell("1", "pl", "past")).split("-")) == 3
+    assert len(middle.inflect("dak", Cell("1", "sg", "present")).split("-")) == 2
