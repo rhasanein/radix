@@ -7,6 +7,10 @@ requires-python = ">=3.10"
 dependencies = []
 authors = [{ name = "rhasanein" }]
 
+[project.optional-dependencies]
+# only for chains with Claude as the learner: pip install -e ".[claude]"
+claude = ["anthropic>=2.23"]
+
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8"]
 

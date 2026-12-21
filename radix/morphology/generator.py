@@ -30,6 +30,12 @@ def make_syllables(rng: random.Random, count: int) -> list[str]:
     return rng.sample(SYLLABLES, count)
 
 
+def make_stems(rng: random.Random, count: int) -> list[str]:
+    """`count` distinct consonant-vowel-consonant stems, like "dak"."""
+    stems = [s + c for s in SYLLABLES for c in CONSONANTS]
+    return rng.sample(stems, count)
+
+
 def generate_languages(
     seed: int, groupings: dict[str, Grouping]
 ) -> dict[str, Language]:

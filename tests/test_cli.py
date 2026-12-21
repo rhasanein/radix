@@ -67,3 +67,50 @@ def test_errors_go_to_stderr(capsys, argv, message):
 def test_a_command_is_required():
     with pytest.raises(SystemExit):
         main([])
+
+
+def test_chain_prints_a_row_per_generation(capsys):
+    assert main(["chain", "--start", "fusional", "--generations", "3"]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 1 + 4  # header, then generations 0 to 3
+    assert "compositionality" in lines[0]
+
+
+def test_chain_saves_every_word(tmp_path, capsys):
+    out = tmp_path / "chains.jsonl"
+    assert main(["chain", "--generations", "2", "--out", str(out)]) == 0
+    records = [json.loads(line) for line in out.read_text().splitlines()]
+    assert len(records) == 3 * 3  # three starts, generations 0 to 2
+    assert len(records[0]["words"]) == 48
+    assert records[1]["seen"] and not records[0]["seen"]
+
+
+def test_claude_chain_estimates_before_spending(capsys):
+    argv = ["chain", "--learner", "claude", "--model", "claude-haiku-5-5"]
+    assert main([*argv, "--chains", "5", "--estimate"]) == 0
+    assert capsys.readouterr().err == "150 calls to claude-haiku-5-5, about $0.17\n"
+
+
+def test_claude_chain_needs_a_model(capsys):
+    assert main(["chain", "--learner", "claude"]) == 1
+    assert "--model" in capsys.readouterr().err
+
+
+def test_chain_reports_each_generation_as_it_goes(capsys):
+    assert main(["chain", "--start", "fusional", "--generations", "2"]) == 0
+    assert capsys.readouterr().err.splitlines() == [
+        "fusional chain 0: generation 1 of 2",
+        "fusional chain 0: generation 2 of 2",
+    ]
+
+
+def test_each_saved_line_says_how_it_was_made(tmp_path, capsys):
+    out = tmp_path / "chains.jsonl"
+    assert (
+        main(["chain", "--generations", "1", "--bottleneck", "12", "--out", str(out)])
+        == 0
+    )
+    record = json.loads(out.read_text().splitlines()[0])
+    assert record["learner"] == "exemplar"
+    assert record["bottleneck"] == 12
+    assert record["model"] is None
