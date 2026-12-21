@@ -13,13 +13,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 
 from radix.compiler import to_javascript, to_lisp
 from radix.compiler.run import run_sentence
 from radix.simulation.claude import ClaudeLearner, estimate
 from radix.simulation.learners import ExemplarLearner
-from radix.simulation.run import STARTS, run_chains, save, table
+from radix.simulation.run import STARTS, line, run_chains, table
 from radix.syntax import RANKING, parse
 from radix.syntax.models import Parse
 
@@ -65,14 +66,22 @@ def chain(args: argparse.Namespace) -> int:
         if args.estimate:
             return 0
         learner = ClaudeLearner(args.model, args.effort)
-    records = list(
-        run_chains(
-            starts, learner, args.chains, args.generations, args.bottleneck, args.seed
-        )
-    )
+    records = []
+    # without --out the lines go nowhere, but are written the same way
+    with open(args.out or os.devnull, "w", encoding="utf-8") as out:
+        for record in run_chains(
+            starts,
+            learner,
+            args.chains,
+            args.generations,
+            args.bottleneck,
+            args.seed,
+            progress=lambda text: print(text, file=sys.stderr, flush=True),
+        ):
+            records.append(record)
+            out.write(line(record))
+            out.flush()
     print(table(records))
-    if args.out:
-        save(records, args.out)
     if isinstance(learner, ClaudeLearner):
         print(f"spent ${learner.cost:.2f}", file=sys.stderr)
     return 0

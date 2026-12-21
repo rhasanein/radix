@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 
 from radix.morphology.generator import generate_languages
@@ -26,18 +26,26 @@ def run_chains(
     generations: int,
     bottleneck: int,
     seed: int,
+    progress: Callable[[str], None] | None = None,
 ) -> Iterator[dict[str, Any]]:
     """Every generation of every chain, as a flat record.
 
     Chain i of every start uses seed + i, so the three starting languages in
     a chain share their stems and the random choices of who is taught what.
-    They never share a suffix.
+    They never share a suffix. Records come out a chain at a time, so a long
+    run can be saved as it goes; `progress` gets a line per generation.
     """
     for i in range(chains):
         languages = generate_languages(seed + i, {s: STARTS[s] for s in starts})
         for start in starts:
             words = speak(languages[start], seed + i)
-            chain = run_chain(words, learner, generations, bottleneck, seed + i)
+            label = f"{start} chain {i}"
+
+            def report(g, label=label):
+                if progress:
+                    progress(f"{label}: generation {g.number} of {generations}")
+
+            chain = run_chain(words, learner, generations, bottleneck, seed + i, report)
             for generation, row in zip(chain, summarize(chain)):
                 yield {
                     "start": start,
@@ -61,11 +69,9 @@ def table(records: list[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
-def save(records: list[dict[str, Any]], path: str) -> None:
-    with open(path, "w", encoding="utf-8") as f:
-        f.writelines(
-            json.dumps(record, ensure_ascii=False) + "\n" for record in records
-        )
+def line(record: dict[str, Any]) -> str:
+    """One record as a line of JSON."""
+    return json.dumps(record, ensure_ascii=False) + "\n"
 
 
 def _cell(value: object) -> str:

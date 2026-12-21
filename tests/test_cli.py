@@ -94,3 +94,11 @@ def test_claude_chain_estimates_before_spending(capsys):
 def test_claude_chain_needs_a_model(capsys):
     assert main(["chain", "--learner", "claude"]) == 1
     assert "--model" in capsys.readouterr().err
+
+
+def test_chain_reports_each_generation_as_it_goes(capsys):
+    assert main(["chain", "--start", "fusional", "--generations", "2"]) == 0
+    assert capsys.readouterr().err.splitlines() == [
+        "fusional chain 0: generation 1 of 2",
+        "fusional chain 0: generation 2 of 2",
+    ]

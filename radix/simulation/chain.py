@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from random import Random
 from typing import Protocol
@@ -25,13 +26,19 @@ class Generation:
 
 
 def run_chain(
-    start: Words, learner: Learner, generations: int, bottleneck: int, seed: int
+    start: Words,
+    learner: Learner,
+    generations: int,
+    bottleneck: int,
+    seed: int,
+    on_generation: Callable[[Generation], None] | None = None,
 ) -> list[Generation]:
     """Pass `start` down `generations` learners.
 
     The bottleneck is how many words each learner is taught. Below the size
     of the language, every learner has to rebuild the words it never saw,
-    and that rebuilding is what the chain is for.
+    and that rebuilding is what the chain is for. `on_generation` hears about
+    each generation as soon as it exists, for progress on slow learners.
     """
     meanings = list(start)
     if not 0 < bottleneck <= len(meanings):
@@ -46,4 +53,6 @@ def run_chain(
         if missing:
             raise ValueError(f"generation {number} gave no word for {missing[0]}")
         chain.append(Generation(number, seen, {m: words[m] for m in meanings}))
+        if on_generation:
+            on_generation(chain[-1])
     return chain
