@@ -5,6 +5,8 @@ python -m radix parse "أكل الخبز موسى" --without semantics
 python -m radix parse "أكل الخبز موسى" --json
 python -m radix compile "ضربت موسى سلمى"           print the Lisp, then the JavaScript
 python -m radix run "ضربت موسى سلمى"               run it in node: salma hit musa
+python -m radix chain                              iterated learning, free baseline learner
+python -m radix chain --learner claude --model claude-haiku-5-5 --estimate
 """
 
 from __future__ import annotations
@@ -15,12 +17,17 @@ import sys
 
 from radix.compiler import to_javascript, to_lisp
 from radix.compiler.run import run_sentence
+from radix.simulation.claude import ClaudeLearner, estimate
+from radix.simulation.learners import ExemplarLearner
+from radix.simulation.run import STARTS, run_chains, save, table
 from radix.syntax import RANKING, parse
 from radix.syntax.models import Parse
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _arguments().parse_args(argv)
+    if args.command == "chain":
+        return chain(args)
     try:
         if args.command == "compile":
             lisp = to_lisp(args.sentence)
@@ -40,6 +47,34 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
     else:
         print(explain(result))
+    return 0
+
+
+def chain(args: argparse.Namespace) -> int:
+    """Iterated learning: print the metrics, and save every word with --out."""
+    starts = args.start or list(STARTS)
+    if args.learner == "exemplar":
+        learner = ExemplarLearner()
+    else:
+        if not args.model:
+            print("error: --learner claude needs --model", file=sys.stderr)
+            return 1
+        calls = len(starts) * args.chains * args.generations
+        cost = estimate(args.model, calls)
+        print(f"{calls} calls to {args.model}, about ${cost:.2f}", file=sys.stderr)
+        if args.estimate:
+            return 0
+        learner = ClaudeLearner(args.model, args.effort)
+    records = list(
+        run_chains(
+            starts, learner, args.chains, args.generations, args.bottleneck, args.seed
+        )
+    )
+    print(table(records))
+    if args.out:
+        save(records, args.out)
+    if isinstance(learner, ClaudeLearner):
+        print(f"spent ${learner.cost:.2f}", file=sys.stderr)
     return 0
 
 
@@ -91,6 +126,18 @@ def _arguments() -> argparse.ArgumentParser:
 
     r = commands.add_parser("run", help="compile a sentence and run it in node")
     r.add_argument("sentence")
+
+    i = commands.add_parser("chain", help="pass invented languages down a chain")
+    i.add_argument("--start", action="append", choices=list(STARTS))
+    i.add_argument("--learner", choices=["exemplar", "claude"], default="exemplar")
+    i.add_argument("--model", help="for --learner claude, e.g. claude-haiku-5-5")
+    i.add_argument("--effort", default="medium", choices=["low", "medium", "high"])
+    i.add_argument("--chains", type=int, default=1)
+    i.add_argument("--generations", type=int, default=10)
+    i.add_argument("--bottleneck", type=int, default=24, help="words taught, of 48")
+    i.add_argument("--seed", type=int, default=0)
+    i.add_argument("--out", help="save every generation as JSON lines")
+    i.add_argument("--estimate", action="store_true", help="print the cost and stop")
     return parser
 
 

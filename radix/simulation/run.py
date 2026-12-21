@@ -1,0 +1,72 @@
+"""Run a set of chains and keep every generation as one JSON line."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterator
+from typing import Any
+
+from radix.morphology.generator import generate_languages
+from radix.morphology.languages import AGGLUTINATIVE, FUSIONAL, INTERMEDIATE
+from radix.simulation.chain import Learner, run_chain
+from radix.simulation.meanings import speak
+from radix.simulation.metrics import summarize
+
+STARTS = {
+    "agglutinative": AGGLUTINATIVE,
+    "intermediate": INTERMEDIATE,
+    "fusional": FUSIONAL,
+}
+
+
+def run_chains(
+    starts: list[str],
+    learner: Learner,
+    chains: int,
+    generations: int,
+    bottleneck: int,
+    seed: int,
+) -> Iterator[dict[str, Any]]:
+    """Every generation of every chain, as a flat record.
+
+    Chain i of every start uses seed + i, so the three starting languages in
+    a chain share their stems and the random choices of who is taught what.
+    They never share a suffix.
+    """
+    for i in range(chains):
+        languages = generate_languages(seed + i, {s: STARTS[s] for s in starts})
+        for start in starts:
+            words = speak(languages[start], seed + i)
+            chain = run_chain(words, learner, generations, bottleneck, seed + i)
+            for generation, row in zip(chain, summarize(chain)):
+                yield {
+                    "start": start,
+                    "chain": i,
+                    "seed": seed + i,
+                    **row,
+                    "seen": sorted(m.describe() for m in generation.seen),
+                    "words": {m.describe(): w for m, w in generation.words.items()},
+                }
+
+
+def table(records: list[dict[str, Any]]) -> str:
+    """The metrics as aligned text, one line per generation."""
+    columns = ["start", "chain", "generation", "compositionality", "distinct_words"]
+    columns += ["endings", "unseen_accuracy", "transmission_error"]
+    widths = [max(len(c), 13) for c in columns]
+    lines = ["  ".join(f"{c:>{w}}" for c, w in zip(columns, widths))]
+    for r in records:
+        cells = (_cell(r.get(c, "")) for c in columns)
+        lines.append("  ".join(f"{v:>{w}}" for v, w in zip(cells, widths)))
+    return "\n".join(lines)
+
+
+def save(records: list[dict[str, Any]], path: str) -> None:
+    with open(path, "w", encoding="utf-8") as f:
+        f.writelines(
+            json.dumps(record, ensure_ascii=False) + "\n" for record in records
+        )
+
+
+def _cell(value: object) -> str:
+    return f"{value:.3f}" if isinstance(value, float) else str(value)
