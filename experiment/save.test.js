@@ -18,9 +18,10 @@ function server(status, body) {
 
 test("a visitor is never pointed at their own computer", () => {
   assert.equal(apiFor("rhasanein.github.io"), LIVE_API);
-  // browsers refuse to post from the https page to anything but https, and a
-  // slash at the end would ask for //results
-  assert.match(LIVE_API, /^https:\/\/[^/]+$/);
+  // empty while saving is paused. otherwise https, because browsers refuse to
+  // post from the https page to anything else, and no slash at the end, which
+  // would ask for //results
+  assert.match(LIVE_API, /^$|^https:\/\/[^/]+$/);
   assert.equal(apiFor("localhost"), LOCAL_API);
 });
 

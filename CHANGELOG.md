@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The published experiment sends its results to a hosted server.
+- The results server is hosted. The published experiment sent its results there for a short while, and that is paused until the IRB answers.
 - `pip install -e ".[claude]"` works; it failed because the package folder was never named. `.[api]` installs the results server.
 - `experiment/`: the page says "saved" only when the server does, offers to try again, and no longer posts to localhost from the published site.
 - `api/`: takes only a whole, possible session, and stores it once however often it is sent. **The request changed** from a list of rows to `{id, rows}`.

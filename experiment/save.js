@@ -1,8 +1,11 @@
 // Sends a finished session to the results server (api/main.py).
 
-// Where that server is: on Railway, built from the Dockerfile. Set this to ""
-// if it is ever taken down, and the page asks for a download instead.
-const LIVE_API = "https://radix-production-18f2d2aa.up.railway.app";
+// Where the published page sends answers. Empty means nowhere: saving is paused
+// until Stanford's IRB says whether the study needs its approval, and the page
+// offers a download instead. The server is still up, and when saving comes back
+// its address goes here:
+// https://radix-production-18f2d2aa.up.railway.app
+const LIVE_API = "";
 const LOCAL_API = "http://localhost:8000";
 
 function apiFor(hostname) {
