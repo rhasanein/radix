@@ -144,6 +144,17 @@ function check(puzzle, choice) {
   return choice === puzzle.answer;
 }
 
+// The options in a random order (Fisher-Yates), so where the answer sits says
+// nothing. The puzzle's own list is left as it was.
+function shuffled(options, random = Math.random) {
+  const copy = [...options];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 if (typeof module !== "undefined") {
-  module.exports = { PLANETS, ENDING, chain, check, say, means };
+  module.exports = { PLANETS, ENDING, chain, check, shuffled, say, means };
 }

@@ -66,7 +66,7 @@ function showRelay(planet, solved, onSolved) {
     });
   };
 
-  for (const option of puzzle.options) {
+  for (const option of shuffled(puzzle.options)) {
     const button = document.createElement("button");
     button.textContent = option;
     button.addEventListener("click", () => {
