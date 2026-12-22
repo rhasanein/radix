@@ -1,14 +1,28 @@
 <img src="assets/logo.svg" width="320" alt="radix">
 a research toolkit investigating the relationships among language, cognition, and computation, occasionally utilizing arabic as a lens
 
-**why radix exists:** [symsys 195w report](docs/symsys195w-report.md) · **play the experiment:** [rhasanein.github.io/radix/experiment](https://rhasanein.github.io/radix/experiment/)
+**why radix exists:** [symsys 195w report](docs/symsys195w-report.md) · **play the experiment:** [rhasanein.github.io/radix/experiment](https://rhasanein.github.io/radix/experiment/) · **play gammo:** [rhasanein.github.io/radix/game](https://rhasanein.github.io/radix/game/)
 
 # what's here
-- `experiment/`: v0, the shape-matching game from the 195w report
-- `radix/`: the compiler (arabic → lisp → javascript)
+- `experiment/`: v0, the shape-matching game from the 195w report. it asks people which shapes go together
+- `api/`: the server that stores the experiment's results. it runs locally and isn't hosted yet
+- `radix/`: the compiler (arabic → lisp → javascript), and `analyzer.py`, which takes a word apart into root and pattern
 - `radix/morphology/`: invented verb languages for a study of how word structure shapes learning, in people and in claude
 - `radix/simulation/`: iterated learning, where a language is passed down a chain of learners (claude, or a free baseline)
-- `game/`: gammo, an ink-comic game you read by decoding a language built on al-khalil's moving and still letters
+- `game/`: gammo, an ink-comic game you read by decoding a language built on al-khalil's moving and still letters. it's a story, not an experiment, and collects nothing
+
+two of these are studies, and they are separate. the 195w pilot asked six people about shapes, to see whether arabic's root-and-pattern words go with attention to inner texture. iterated learning passes invented languages, agglutinative to fusional, between claude agents. neither one's results say anything about the other's question.
+
+# setup
+python 3.10 or newer, and node for `radix run` and the javascript tests.
+
+```
+pip install -e .                # the compiler, the parser and the free baseline
+pip install -e ".[claude]"      # also claude as a learner
+pip install -e ".[api]"         # also the results server
+```
+
+to run the tests, with [uv](https://docs.astral.sh/uv/): `uv run pytest` and `node --test game/*.test.js experiment/*.test.js`.
 
 # research directions
 syntax and semantics, linguistically informed data structures, language and cognition
@@ -20,9 +34,13 @@ it compiles a short arabic verbal sentence into runnable javascript in two stage
 input: an arabic sentence (verb, noun, noun)
 output: a lisp form naming who did what
 
-rules: $
-- if the verb ends in the feminine marker (ta/ت), the feminine noun is the agent
-- otherwise, the first noun is the agent 
+it reads a small, known vocabulary (16 nouns, 7 verbs and قال), not arabic in general. both nouns are tried as the agent, and each try is judged on four things:
+- case: خالدًا is accusative, so it can't be the agent
+- agreement: if the verb ends in the feminine marker (ta/ت), a masculine noun can't be the agent
+- semantics: bread doesn't eat
+- word order: otherwise, the first noun is the agent
+
+breaking case or agreement rules a reading out. if both readings survive, the parser prefers one by semantics first, then agreement (a feminine agent without the ت is allowed in places, just less usual), then word order. `python -m radix parse "أكل الخبز موسى"` shows every verdict.
 
 tests: ضربت موسى سلمى -> (hit :agent salma :patient musa), ضرب موسى سلمى -> (hit :agent musa :patient salma)
 
@@ -57,7 +75,7 @@ $ python -m radix run "قال موسى قالت سلمى أكل الخبز زي�
 musa said: salma said: zaid ate bread
 ```
 
-قالت needs a feminine speaker, same as ضربت.
+the speaker follows the same rules as any agent: قالت needs a feminine one, قال سلمى is refused, and so is an accusative speaker.
 
 # 2. morphology study
 does the shape of a word change how people and ai agents learn a language's rules? learners see some forms of an invented verb and are asked for the ones they never saw.
@@ -80,7 +98,10 @@ python -m radix chain                    # free: a baseline learner that never s
 python -m radix chain --learner claude --model claude-haiku-5-5 --chains 5 --estimate
 150 calls to claude-haiku-5-5, about $0.17
 python -m radix chain --learner claude --model claude-haiku-5-5 --chains 5 --out chains.jsonl
+python -m radix chain --learner claude --model claude-haiku-5-5 --chains 5 --out chains.jsonl --resume
 ```
+
+every generation is saved as soon as it's learned, so a run that stops halfway goes on with `--resume` and pays only for what's left. an existing file is never written over. an answer that skips a meaning, repeats one or gives something that isn't a word stops the chain, and is kept in `chains.jsonl.rejected`.
 
 claude runs need `pip install -e ".[claude]"` and an api key (`ant auth login`, or set `ANTHROPIC_API_KEY`). each generation reports:
 - compositionality: share of words that could be rebuilt with their whole cell hidden (words shared by two meanings don't count)
@@ -89,3 +110,13 @@ claude runs need `pip install -e ".[claude]"` and an api key (`ant auth login`, 
 - transmission_error: how far words moved from one generation to the next
 
 the baseline wears every start down into a few words; whether claude does better is the experiment. the design follows kirby, cornish and smith (2008) with people and [kouwenhoven et al. (2024)](https://arxiv.org/abs/2412.07646) with llm agents.
+
+# 3. experiment results
+the published experiment has nowhere to send answers yet, so it asks people to download theirs. on your own computer it saves them to `results.db`:
+
+```
+uvicorn api.main:app                          # the server, on port 8000
+python -m http.server -d experiment 5500      # then open http://localhost:5500
+```
+
+the server takes a whole session or nothing: four trials, each target once, one language. each session has an id, so sending it twice stores it once. to connect the published page, host the server and put its address in `experiment/save.js`. it has no login and no rate limit, so it needs both before a real study.

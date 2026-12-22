@@ -18,7 +18,11 @@ Compile what the sentence means, not the order it was said in. In ضربت مو�
 
 `compile_sentence` runs both, and `python -m radix compile "<sentence>"` prints both outputs so the middle form stays visible.
 
+The parser is rule-based and reads a controlled piece of Arabic: a verb and two nouns from a small lexicon. It is not a general Arabic parser.
+
 Stage 1 is a thin layer over the parser: the parser decides which noun is the subject, weighing case, semantics, agreement and word order in that rank, and stage 1 writes the answer down. A sentence the parser calls ambiguous or ungrammatical does not compile; the compiler stops rather than guess.
+
+Reported speech (قال, a speaker, then a sentence) has one noun and one reading, so the preferences have nothing to rank. The constraints still apply: `read_speaker` runs the same case and agreement checks as any other subject. It once had its own shorter copy of them, and accepted speakers the parser would have refused.
 
 The Lisp form is the whole interface between the stages. Stage 2 never sees Arabic, so it can be checked on forms alone. Any later front end, such as one built on `analyzer.py`, only has to write the same forms.
 
@@ -41,9 +45,25 @@ Stage 2 works in two passes. `read` splits the text into parentheses and words a
 
 Values are bare identifiers, not strings. The output is a program about `salma`, not about the text `"salma"`, so whatever runs it defines the people and the verbs. The tests run it in node with the smallest such world: two constants and a `hit` function.
 
-Stage 2 refuses anything it cannot write as valid JavaScript, with a `ValueError` that names the problem: no parentheses, a missing or extra `)`, a keyword with no value, a value with no keyword, the same keyword twice, a form where a name belongs, or a word that is not a JavaScript identifier (Arabic script included, so stage 1 must transliterate).
+Stage 2 refuses anything it cannot write as valid JavaScript, with a `ValueError` that names the problem: no parentheses, a missing or extra `)`, a keyword with no value, a value with no keyword, the same keyword twice, a form where a name belongs, a word that is not a JavaScript identifier (Arabic script included, so stage 1 must transliterate), a reserved word used as a name or a value, or forms more than 100 deep. A reserved word is allowed as a key, because `{class: musa}` is valid.
+
+`radix run` executes the output in node, in a separate process with a time limit. That is not a sandbox. It is safe because the program can only hold calls and names that stage 2 wrote, so `run_javascript` must never be handed JavaScript from anywhere else, and an API should expose `compile`, not `run`.
 
 Rejected: positional arguments, `hit(salma, musa)`. That ties the meaning to the position again, which is the English habit the Arabic does without. With one object argument the roles keep their names, and `hit({patient: musa, agent: salma})` means the same thing.
+
+## Results server
+
+`api/main.py` stores the experiment's sessions in SQLite. The page and the server share one contract: an id made by the page, and one row per trial. The server checks each row, then the rows together, because four valid rows can still not be a session.
+
+The id makes saving safe to repeat. A page that got no answer can't know whether its results arrived, so it has to be able to send them again. A unique index on (session, trial) refuses the second copy, and the server answers as it did the first time. The same id with different answers is a 409.
+
+Rejected: checking for the id before inserting. Two copies arriving together would both find nothing and both insert; the index can't be raced.
+
+## Chains that cost money
+
+A Claude chain is a series of paid calls, each depending on the one before. Every generation is written out before the next call. `--resume` reads them back and replays the seed's random draws without asking the learner again, so the finished file is the same one an unbroken run would have made with the same answers. It refuses a file made with other settings.
+
+An answer with a missing, repeated or blank word is not repaired or asked for again: it stops the chain and is kept in `<out>.rejected`. Whatever got through would be taught to every learner after it.
 
 ## Not built yet
 
@@ -51,4 +71,4 @@ Rejected: positional arguments, `hit(salma, musa)`. That ties the meaning to the
 - A bigger lexicon. `data/lexicon.json` has a handful of names, foods and verbs, found by spelling.
 - Stage 1 on top of `analyzer.py`, so a verb is found by its root and pattern instead of by spelling.
 - Sentences longer than a verb and two nouns.
-- The `api/` server.
+- A hosted results server. The published experiment saves nothing until there is one; it also needs a rate limit and a way to know participants.
