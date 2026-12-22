@@ -6,6 +6,8 @@ python -m radix chain --learner claude --model claude-haiku-5-5 --chains 3 --bot
 
 claude haiku 5.5, effort medium, 3 chains per starting language, 10 generations, each learner taught 12 of 48 words. 90 calls, $0.11. data: `2026-12-20-haiku-bottleneck12.jsonl` (written before runs recorded their own settings).
 
+every line keeps its words, so any metric can be worked out again. do that for `transmission_error` and `unseen_accuracy`: the ones in this file were saved before those two learned to ignore hyphens, so they count `dak-mi` becoming `dakmi` as a change. the numbers below are not affected.
+
 ## what happened
 
 topographic similarity (do similar meanings get similar words), generation 0 → 10:

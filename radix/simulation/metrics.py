@@ -1,4 +1,9 @@
-"""What changes as a language moves down a chain."""
+"""What changes as a language moves down a chain.
+
+A hyphen is spelling, not sound: dak-mi and dakmi are the same word. Every
+metric that compares words ignores hyphens. Only `compositionality` and
+`endings` read them, because they ask what a word's pieces are.
+"""
 
 from __future__ import annotations
 
@@ -21,8 +26,8 @@ def compositionality(words: Words) -> float:
     collapses into a few words would score as perfectly compositional, since
     its endings turn up everywhere; read this next to `distinct_words`.
     """
-    counts = Counter(words.values())
-    unique = [m for m in words if counts[words[m]] == 1]
+    counts = Counter(_bare(word) for word in words.values())
+    unique = [m for m in words if counts[_bare(words[m])] == 1]
     return sum(_buildable(m, words) for m in unique) / len(words)
 
 
@@ -47,7 +52,7 @@ def topographic_similarity(words: Words) -> float:
 
 def distinct_words(words: Words) -> float:
     """1.0 if every meaning has its own word; lower once words merge."""
-    return len(set(words.values())) / len(words)
+    return len({_bare(word) for word in words.values()}) / len(words)
 
 
 def endings(words: Words) -> int:
@@ -65,10 +70,7 @@ def unseen_accuracy(generation: Generation, before: Generation) -> float:
 
 
 def transmission_error(before: Words, after: Words) -> float:
-    """Mean edit distance between a word and its next version, scaled to 0..1.
-
-    Hyphens are ignored, so dropping them changes nothing.
-    """
+    """Mean edit distance between a word and its next version, scaled to 0..1."""
     total = 0.0
     for m in before:
         a, b = _bare(before[m]), _bare(after[m])

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from itertools import pairwise
+from pathlib import Path
 from random import Random
 from types import SimpleNamespace
 
@@ -24,6 +25,7 @@ from radix.simulation.metrics import (
     topographic_similarity,
     transmission_error,
 )
+from radix.simulation.run import finished, read_records
 
 
 def test_stems_are_distinct_and_three_letters():
@@ -313,3 +315,43 @@ def test_dropping_hyphens_is_not_a_change():
     before = speak(b, 0)
     after = {m: w.replace("-", "") for m, w in before.items()}
     assert transmission_error(before, after) == 0.0
+
+
+def test_a_hyphen_does_not_make_a_different_word():
+    walk = Meaning("walk", Cell("1", "sg", "present"))
+    eat = Meaning("eat", Cell("1", "sg", "present"))
+    assert distinct_words({walk: "dak-mi", eat: "dakmi"}) == 0.5
+
+
+def test_words_that_differ_only_by_a_hyphen_are_homonyms():
+    a, _ = generate_pair(4)
+    words = speak(a, 4)
+    walk, eat = list(words)[1], list(words)[13]
+    words[eat] = words[walk]
+    same = compositionality(words)
+    words[eat] = words[walk].replace("-", "", 1)
+    assert compositionality(words) == same < 1.0
+
+
+def test_the_saved_run_still_measures_the_same():
+    # The numbers in experiments/iterated-learning/README.md: a change to a
+    # metric that moves them has to be noticed.
+    path = Path(__file__).parent.parent / "experiments" / "iterated-learning"
+    records, _ = read_records(path / "2026-12-20-haiku-bottleneck12.jsonl")
+    topsim = {
+        start: [
+            tuple(round(topographic_similarity(g.words), 2) for g in (c[0], c[10]))
+            for (s, _), c in finished(records).items()
+            if s == start
+        ]
+        for start in ("agglutinative", "intermediate", "fusional")
+    }
+    assert topsim == {
+        "agglutinative": [(0.87, 0.86), (0.85, 0.86), (0.76, 0.78)],
+        "intermediate": [(0.79, 0.77), (0.78, 0.73), (0.80, 0.82)],
+        "fusional": [(0.44, 0.66), (0.50, 0.72), (0.47, 0.69)],
+    }
+    words = (g.words for chain in finished(records).values() for g in chain)
+    for record, said in zip(records, words, strict=True):
+        assert record["compositionality"] == round(compositionality(said), 3)
+        assert record["distinct_words"] == round(distinct_words(said), 3)
