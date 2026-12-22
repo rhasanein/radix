@@ -71,4 +71,4 @@ An answer with a missing, repeated or blank word is not repaired or asked for ag
 - A bigger lexicon. `data/lexicon.json` has a handful of names, foods and verbs, found by spelling.
 - Stage 1 on top of `analyzer.py`, so a verb is found by its root and pattern instead of by spelling.
 - Sentences longer than a verb and two nouns.
-- A hosted results server. The published experiment saves nothing until there is one; it also needs a rate limit and a way to know participants.
+- A rate limit on the results server, and a way to know participants.

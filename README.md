@@ -5,7 +5,7 @@ a research toolkit investigating the relationships among language, cognition, an
 
 # what's here
 - `experiment/`: v0, the shape-matching game from the 195w report. it asks people which shapes go together
-- `api/`: the server that stores the experiment's results. it runs locally and isn't hosted yet
+- `api/`: the server that stores the experiment's results. it runs on railway
 - `radix/`: the compiler (arabic → lisp → javascript), and `analyzer.py`, which takes a word apart into root and pattern
 - `radix/morphology/`: invented verb languages for a study of how word structure shapes learning, in people and in claude
 - `radix/simulation/`: iterated learning, where a language is passed down a chain of learners (claude, or a free baseline)
@@ -112,11 +112,11 @@ claude runs need `pip install -e ".[claude]"` and an api key (`ant auth login`, 
 the baseline wears every start down into a few words; whether claude does better is the experiment. the design follows kirby, cornish and smith (2008) with people and [kouwenhoven et al. (2024)](https://arxiv.org/abs/2412.07646) with llm agents.
 
 # 3. experiment results
-the published experiment has nowhere to send answers yet, so it asks people to download theirs. on your own computer it saves them to `results.db`:
+the published experiment sends each finished session to the server, and says so once it's stored. if that fails, people can try again or download their answers. on your own computer it saves them to `results.db`:
 
 ```
 uvicorn api.main:app                          # the server, on port 8000
 python -m http.server -d experiment 5500      # then open http://localhost:5500
 ```
 
-the server takes a whole session or nothing: four trials, each target once, one language. each session has an id, so sending it twice stores it once. to connect the published page, host the server and put its address in `experiment/save.js`. the `Dockerfile` builds it for any host that runs containers; mount a volume at `/data`, where the results go. `/health` answers 503 until the volume is there. the server has no login and no rate limit, so it needs both before a real study.
+the server takes a whole session or nothing: four trials, each target once, one language. each session has an id, so sending it twice stores it once. the published page finds the server by the address in `experiment/save.js`. the `Dockerfile` builds it for any host that runs containers; mount a volume at `/data`, where the results go. `/health` answers 503 until the volume is there. the server has no login and no rate limit, so it needs both before a real study.

@@ -1,8 +1,8 @@
 // Sends a finished session to the results server (api/main.py).
 
-// Where that server is. The published page has none yet, and an empty address
-// means nothing is sent: put the server's address here once it is running.
-const LIVE_API = "";
+// Where that server is: on Railway, built from the Dockerfile. Set this to ""
+// if it is ever taken down, and the page asks for a download instead.
+const LIVE_API = "https://radix-production-18f2d2aa.up.railway.app";
 const LOCAL_API = "http://localhost:8000";
 
 function apiFor(hostname) {
