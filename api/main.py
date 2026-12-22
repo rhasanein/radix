@@ -91,6 +91,12 @@ def connect() -> sqlite3.Connection:
 
 @app.get("/health")
 def health():
+    """Up, and able to open the file results go to. On a host whose volume is
+    missing, a server that only said "up" would lose every session."""
+    try:
+        connect().close()
+    except sqlite3.OperationalError as e:
+        raise HTTPException(503, f"can't open {DB}: {e}") from None
     return {"status": "ok"}
 
 

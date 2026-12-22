@@ -47,6 +47,14 @@ def test_health(client):
     assert client.get("/health").json() == {"status": "ok"}
 
 
+def test_health_fails_when_results_have_nowhere_to_go(client, monkeypatch):
+    # as on a host where the volume was never mounted
+    monkeypatch.setattr(main, "DB", "/no-such-volume/results.db")
+    response = client.get("/health")
+    assert response.status_code == 503
+    assert "/no-such-volume/results.db" in response.json()["detail"]
+
+
 def test_a_session_is_stored_a_row_per_trial(client):
     response = client.post("/results", json=submission())
     assert response.status_code == 200
