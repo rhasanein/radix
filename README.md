@@ -119,4 +119,4 @@ uvicorn api.main:app                          # the server, on port 8000
 python -m http.server -d experiment 5500      # then open http://localhost:5500
 ```
 
-the server takes a whole session or nothing: four trials, each target once, one language. each session has an id, so sending it twice stores it once. to connect the published page, host the server and put its address in `experiment/save.js`. it has no login and no rate limit, so it needs both before a real study.
+the server takes a whole session or nothing: four trials, each target once, one language. each session has an id, so sending it twice stores it once. to connect the published page, host the server and put its address in `experiment/save.js`. the `Dockerfile` builds it for any host that runs containers; mount a volume at `/data`, where the results go. `/health` answers 503 until the volume is there. the server has no login and no rate limit, so it needs both before a real study.
