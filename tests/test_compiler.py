@@ -13,7 +13,8 @@ import subprocess
 import pytest
 
 from radix.compiler import compile_sentence, to_javascript, to_lisp
-from radix.compiler.to_javascript import Form, read, tokenize
+from radix.compiler.to_javascript import MAX_DEPTH, RESERVED, Form, read, tokenize
+from radix.syntax.lexicon import default_lexicon
 
 CONTRACT = [
     # The ت on the verb is feminine, so the feminine noun is the agent,
@@ -132,11 +133,54 @@ def test_whitespace_around_the_form_is_ignored():
         ("(hit :agent salma))", "after the form"),
         ("(hit) (hit)", "after the form"),
         ("", "not a form"),
+        # Spelled like identifiers, but JavaScript keeps them for itself.
+        ("(class)", "'class' is a reserved word"),
+        ("(hit :agent null)", "'null' is a reserved word"),
+        ("(say :message (new :agent musa))", "'new' is a reserved word"),
+        ("(hit :__proto__ musa)", "__proto__ cannot be a keyword"),
     ],
 )
 def test_bad_forms_are_refused(lisp, message):
     with pytest.raises(ValueError, match=message):
         to_javascript(lisp)
+
+
+def test_a_reserved_word_can_be_a_key():
+    assert to_javascript("(teach :class musa)") == "teach({class: musa});"
+
+
+def nested(depth):
+    return "(say :message " * (depth - 1) + "(rain)" + ")" * (depth - 1)
+
+
+def test_forms_nest_up_to_a_limit():
+    assert to_javascript(nested(MAX_DEPTH)).count("say(") == MAX_DEPTH - 1
+    for depth in (MAX_DEPTH + 1, 100_000):
+        with pytest.raises(ValueError, match="nest more than 100 deep"):
+            to_javascript(nested(depth))
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_node_agrees_on_what_is_reserved():
+    # In strict mode, declaring a constant with each name has to fail, and the
+    # words the lexicon uses have to work.
+    script = """
+      const works = (name) => {
+        try { new Function(`"use strict"; const ${name} = 1;`); return true; }
+        catch { return false; }
+      };
+      console.log(process.argv.slice(1).filter(works).join(" "));
+    """
+    lexicon = default_lexicon()
+    glosses = [w.gloss for w in [*lexicon.nouns, *lexicon.verbs]]
+    out = subprocess.run(
+        ["node", "-e", script, *sorted(RESERVED), *glosses],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    # await is only reserved in modules, which new Function is not
+    assert out.split() == ["await", *glosses]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")

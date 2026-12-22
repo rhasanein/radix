@@ -7,7 +7,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 
 const { PATTERNS, ROOTS, word, meaning, analyze } = require("./language.js");
-const { PLANETS, ENDING, chain, check } = require("./planets.js");
+const { PLANETS, ENDING, chain, check, shuffled } = require("./planets.js");
 
 test("a word is its root poured into a pattern", () => {
   assert.equal(word("klv", "past"), "kalav");
@@ -59,6 +59,22 @@ for (const planet of PLANETS) {
     assert.ok(options.includes(answer));
     assert.ok(planet.puzzle.hint);
     assert.equal(planet.puzzle.solved, undefined, "the game does not explain the answer");
+  });
+}
+
+for (const planet of PLANETS) {
+  test(`shuffling the ${planet.name} options keeps them, and moves the answer around`, () => {
+    const { options, answer } = planet.puzzle;
+    const before = [...options];
+    const places = new Set();
+    for (let i = 0; i < 500; i++) {
+      const order = shuffled(options);
+      assert.deepEqual([...order].sort(), [...before].sort());
+      assert.equal(order.filter((o) => check(planet.puzzle, o)).length, 1);
+      places.add(order.indexOf(answer));
+    }
+    assert.equal(places.size, options.length, "the answer can be anywhere");
+    assert.deepEqual(options, before, "the puzzle itself is not changed");
   });
 }
 

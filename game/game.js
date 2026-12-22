@@ -3,6 +3,27 @@
 // message to the next node; the end of the list is Bob.
 
 const SAVE_KEY = "radix-relay-solved";
+
+// How many planets are solved. A browser can refuse storage (private windows,
+// blocked cookies) or hold something that isn't a number; the game then starts
+// from the castle and still plays, it just won't remember.
+function loadProgress() {
+  try {
+    const saved = Number(localStorage.getItem(SAVE_KEY));
+    return Number.isInteger(saved) && saved > 0 ? saved : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveProgress(solved) {
+  try {
+    localStorage.setItem(SAVE_KEY, String(solved));
+  } catch {
+    // nothing to do: this visit goes on without a save
+  }
+}
+
 const storyEl = document.getElementById("story");
 
 function esc(text) {
@@ -27,8 +48,9 @@ function showStrip(panels) {
 
 // A gammo word with its moving and still marks drawn under each letter.
 function weighed(word) {
+  const beats = marks(word);
   const letters = [...word]
-    .map((ch, i) => `<span class="letter">${esc(ch)}<i>${marks(word)[i] || "&nbsp;"}</i></span>`)
+    .map((ch, i) => `<span class="letter">${esc(ch)}<i>${beats[i] || "&nbsp;"}</i></span>`)
     .join("");
   return `<span class="weighed" title="${esc(scan(word))}">${letters}</span>`;
 }
@@ -54,7 +76,7 @@ function showRelay(planet, solved, onSolved) {
     <dl>${puzzle.clues.map((c) => `<dt>${spell(planet, c.say)}</dt><dd>${esc(c.means)}</dd>`).join("")}</dl>
     <p class="question">${question(planet, puzzle.ask)}</p>
     <div class="options"></div>
-    <p class="hint" hidden></p>`;
+    <p class="hint" role="status" hidden></p>`;
 
   const options = relay.querySelector(".options");
   const finish = () => {
@@ -66,7 +88,7 @@ function showRelay(planet, solved, onSolved) {
     });
   };
 
-  for (const option of puzzle.options) {
+  for (const option of shuffled(puzzle.options)) {
     const button = document.createElement("button");
     button.textContent = option;
     button.addEventListener("click", () => {
@@ -92,7 +114,7 @@ function showRelay(planet, solved, onSolved) {
 // Draw the route from the head, up to the first unsolved planet.
 function play() {
   storyEl.innerHTML = "";
-  const solvedCount = Number(localStorage.getItem(SAVE_KEY) || 0);
+  const solvedCount = loadProgress();
 
   const visit = (node, index) => {
     if (node === null) {
@@ -102,7 +124,7 @@ function play() {
     showStrip(node.strip);
     const solved = index < solvedCount;
     const relay = showRelay(node, solved, () => {
-      localStorage.setItem(SAVE_KEY, String(index + 1));
+      saveProgress(index + 1);
       visit(node.next, index + 1);
       relay.nextElementSibling.scrollIntoView({ behavior: "smooth", block: "start" });
     });
@@ -112,7 +134,7 @@ function play() {
 }
 
 document.getElementById("restart").addEventListener("click", () => {
-  localStorage.removeItem(SAVE_KEY);
+  saveProgress(0);
   play();
   window.scrollTo({ top: 0, behavior: "smooth" });
 });

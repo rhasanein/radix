@@ -23,6 +23,22 @@ from dataclasses import dataclass
 
 _IDENTIFIER = re.compile(r"[A-Za-z_$][A-Za-z0-9_$]*")
 
+# Words JavaScript keeps for itself, modules and strict mode included. They
+# look like identifiers, but nothing can be named `class`, so `class({})` is
+# not a program. They are fine as keys: `{class: musa}` is.
+RESERVED = frozenset(
+    """
+    await break case catch class const continue debugger default delete do else
+    enum export extends false finally for function if implements import in
+    instanceof interface let new null package private protected public return
+    static super switch this throw true try typeof var void while with yield
+    """.split()  # noqa: SIM905
+)
+
+# How deep forms can nest. Reading and writing a form both recurse, so without
+# a limit a long enough text would run Python out of stack.
+MAX_DEPTH = 100
+
 # A token is a parenthesis or a run of anything that is not a parenthesis
 # or whitespace, so "(hit :agent salma)" splits the same with or without
 # spaces next to the parentheses.
@@ -54,14 +70,16 @@ def read(lisp: str) -> Form:
     tokens = tokenize(lisp)
     if not tokens or tokens[0] != "(":
         raise ValueError(f"not a form: {lisp!r}")
-    form, end = _read_form(tokens, 0)
+    form, end = _read_form(tokens, 0, 1)
     if end != len(tokens):
         raise ValueError(f"unexpected {tokens[end]!r} after the form")
     return form
 
 
-def _read_form(tokens: list[str], i: int) -> tuple[Form, int]:
+def _read_form(tokens: list[str], i: int, depth: int) -> tuple[Form, int]:
     """Read the form whose "(" is tokens[i]; return it and the index after its ")"."""
+    if depth > MAX_DEPTH:
+        raise ValueError(f"forms nest more than {MAX_DEPTH} deep")
     i += 1
     if _at(tokens, i) == ")":
         raise ValueError("empty form")
@@ -73,7 +91,7 @@ def _read_form(tokens: list[str], i: int) -> tuple[Form, int]:
         key = _at(tokens, i)
         if not key.startswith(":"):
             raise ValueError(f"expected a keyword, got {key!r}")
-        label = _identifier(key[1:])
+        label = _key(key[1:])
         if label in args:
             raise ValueError(f"keyword :{label} given twice")
         i += 1
@@ -81,7 +99,7 @@ def _read_form(tokens: list[str], i: int) -> tuple[Form, int]:
         if _at(tokens, i) == ")":
             raise ValueError(f"keyword :{label} without a value")
         if tokens[i] == "(":
-            args[label], i = _read_form(tokens, i)
+            args[label], i = _read_form(tokens, i, depth + 1)
         else:
             args[label] = _word(tokens, i)
             i += 1
@@ -99,7 +117,17 @@ def _word(tokens: list[str], i: int) -> str:
     token = _at(tokens, i)
     if token == "(":
         raise ValueError("expected a word, got a form")
+    if token in RESERVED:
+        raise ValueError(f"{token!r} is a reserved word in JavaScript")
     return _identifier(token)
+
+
+def _key(word: str) -> str:
+    # {__proto__: x} sets the object's prototype instead of adding a key, so
+    # the role would vanish from the program.
+    if word == "__proto__":
+        raise ValueError("__proto__ cannot be a keyword")
+    return _identifier(word)
 
 
 def _identifier(word: str) -> str:

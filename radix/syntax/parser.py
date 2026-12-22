@@ -17,19 +17,23 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from radix.arabic import TA
 from radix.syntax.lexicon import Lexicon, default_lexicon
-from radix.syntax.mechanisms import MECHANISMS
+from radix.syntax.mechanisms import MECHANISMS, agreement_of, case_of
 from radix.syntax.models import (
     Case,
+    Gender,
     NounUse,
     Parse,
     Reading,
     Sentence,
     Stance,
     Status,
+    Token,
+    Verb,
     VerbUse,
 )
-from radix.syntax.tokens import tokenize
+from radix.syntax.tokens import read_word, tokenize
 
 # The default rank. Case rules readings out but never ranks the survivors
 # apart. Semantics comes before the soft half of agreement: in أكل الخبز سلمى
@@ -81,18 +85,49 @@ def read_sentence(text: str, lexicon: Lexicon) -> Sentence:
         if found := lexicon.verb(token.bare):
             verb, gender = found
             verbs.append(VerbUse(verb, token.text, gender, position))
-        elif found := lexicon.noun(token.bare):
-            noun, alif = found
-            case = Case.ACCUSATIVE if alif else token.ending
-            nouns.append(NounUse(noun, token.text, case, position))
         else:
-            raise ParseError(f"unknown word: {token.text}")
+            nouns.append(_read_noun(token, position, lexicon))
 
     if len(verbs) != 1:
         raise ParseError(f"expected one verb, found {len(verbs)}")
     if verbs[0].position == 2:
         raise ParseError("the verb must come first or second")
     return Sentence(text.strip(), verbs[0], (nouns[0], nouns[1]))
+
+
+def _read_noun(token: Token, position: int, lexicon: Lexicon) -> NounUse:
+    found = lexicon.noun(token.bare)
+    if found is None:
+        raise ParseError(f"unknown word: {token.text}")
+    noun, alif = found
+    case = Case.ACCUSATIVE if alif else token.ending
+    return NounUse(noun, token.text, case, position)
+
+
+# قال is not in the lexicon: its object is a sentence, and every verb there
+# takes two nouns.
+SAY = Verb("قال", "say", subjects=frozenset({"person"}), objects=frozenset())
+
+
+def is_say(word: str) -> bool:
+    """Whether `word` is قال or قالت."""
+    return read_word(word).bare in (SAY.word, SAY.word + TA)
+
+
+def read_speaker(verb: str, speaker: str, lexicon: Lexicon | None = None) -> NounUse:
+    """The noun after قال, held to the same grammar as any other subject.
+
+    There is only one reading, so the preferences have nothing to choose
+    between; a constraint it breaks is an error.
+    """
+    said = read_word(verb)
+    gender = Gender.FEMININE if said.bare.endswith(TA) else Gender.MASCULINE
+    noun = _read_noun(read_word(speaker), 1, lexicon or default_lexicon())
+    use = VerbUse(SAY, said.text, gender, 0)
+    for verdict in (case_of((noun, "subject")), agreement_of(use, noun)):
+        if verdict.fatal:
+            raise ParseError(verdict.reason)
+    return noun
 
 
 def resolve(

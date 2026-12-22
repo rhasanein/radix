@@ -8,6 +8,9 @@ import shutil
 import pytest
 
 from radix.__main__ import main
+from radix.simulation.chain import LearnerError
+from radix.simulation.learners import ExemplarLearner
+from radix.simulation.run import code_version
 
 
 def test_compile_prints_both_stages(capsys):
@@ -114,3 +117,143 @@ def test_each_saved_line_says_how_it_was_made(tmp_path, capsys):
     assert record["learner"] == "exemplar"
     assert record["bottleneck"] == 12
     assert record["model"] is None
+    assert record["code"] == code_version()
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (["--bottleneck", "49"], "bottleneck must be 1 to 48, got 49"),
+        (["--bottleneck", "0"], "bottleneck must be 1 to 48, got 0"),
+        (["--chains", "-1"], "chains must be at least 1, got -1"),
+        (["--generations", "0"], "generations must be at least 1, got 0"),
+        (["--learner", "claude", "--model", "claude-2"], "no price for claude-2"),
+    ],
+)
+def test_a_bad_setting_is_refused_before_the_file_is_made(
+    tmp_path, capsys, argv, message
+):
+    out = tmp_path / "chains.jsonl"
+    assert main(["chain", *argv, "--out", str(out)]) == 1
+    assert message in capsys.readouterr().err
+    assert not out.exists()
+
+
+def test_an_existing_file_is_never_written_over(tmp_path, capsys):
+    out = tmp_path / "chains.jsonl"
+    out.write_text("a run that cost money\n")
+    assert main(["chain", "--out", str(out)]) == 1
+    assert "already exists" in capsys.readouterr().err
+    assert out.read_text() == "a run that cost money\n"
+
+
+class FailsAfter:
+    """An exemplar learner that breaks after `calls` answers, as an API can."""
+
+    def __init__(self, calls):
+        self.calls = calls
+
+    def learn(self, seen, asked):
+        if self.calls == 0:
+            raise RuntimeError("the connection dropped")
+        self.calls -= 1
+        return ExemplarLearner().learn(seen, asked)
+
+
+def test_a_learner_that_fails_costs_nothing_that_came_before(tmp_path, monkeypatch):
+    monkeypatch.setattr("radix.__main__.ExemplarLearner", lambda: FailsAfter(2))
+    out = tmp_path / "chains.jsonl"
+    with pytest.raises(RuntimeError, match="dropped"):
+        main(["chain", "--start", "fusional", "--out", str(out)])
+    saved = [json.loads(line) for line in out.read_text().splitlines()]
+    assert [record["generation"] for record in saved] == [0, 1, 2]
+
+
+def chain_to(out, *more):
+    return main(["chain", "--generations", "4", "--out", str(out), *more])
+
+
+@pytest.mark.parametrize("calls", [0, 2, 6])
+def test_a_resumed_run_ends_up_the_same_as_an_unbroken_one(
+    tmp_path, monkeypatch, capsys, calls
+):
+    whole, broken = tmp_path / "whole.jsonl", tmp_path / "broken.jsonl"
+    assert chain_to(whole) == 0
+    unbroken_table = capsys.readouterr().out
+    with monkeypatch.context() as patch:
+        patch.setattr("radix.__main__.ExemplarLearner", lambda: FailsAfter(calls))
+        with pytest.raises(RuntimeError):
+            chain_to(broken)
+    assert "--resume" in capsys.readouterr().err
+    # as if it had also been killed in the middle of writing a line
+    with broken.open("a") as f:
+        f.write('{"learner": "exem')
+    assert chain_to(broken, "--resume") == 0
+    assert broken.read_bytes() == whole.read_bytes()
+    assert capsys.readouterr().out == unbroken_table
+
+
+def test_a_finished_run_can_be_made_longer(tmp_path):
+    short, long = tmp_path / "short.jsonl", tmp_path / "long.jsonl"
+    main(["chain", "--start", "fusional", "--generations", "2", "--out", str(short)])
+    argv = ["chain", "--start", "fusional", "--generations", "5", "--out"]
+    assert main([*argv, str(short), "--resume"]) == 0
+    assert main([*argv, str(long)]) == 0
+    assert short.read_bytes() == long.read_bytes()
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (["--bottleneck", "12"], "made with bottleneck 24, not 12"),
+        (["--seed", "7"], "made with seed 0, not 7"),
+        (["--learner", "claude", "--model", "claude-haiku-5-5"], "learner exemplar"),
+    ],
+)
+def test_resuming_with_other_settings_is_refused(tmp_path, capsys, argv, message):
+    out = tmp_path / "chains.jsonl"
+    chain_to(out)
+    before = out.read_bytes()
+    assert chain_to(out, "--resume", *argv) == 1
+    assert message in capsys.readouterr().err
+    assert out.read_bytes() == before
+
+
+def test_resuming_needs_a_run(tmp_path, capsys):
+    assert main(["chain", "--resume"]) == 1
+    assert "--resume needs --out" in capsys.readouterr().err
+    notes = tmp_path / "notes.txt"
+    notes.write_text("not a run")
+    assert chain_to(notes, "--resume") == 1
+    assert notes.read_text() == "not a run"
+
+
+def test_the_estimate_counts_only_the_calls_left(tmp_path, capsys):
+    out = tmp_path / "chains.jsonl"
+    claude = ["--learner", "claude", "--model", "claude-haiku-5-5", "--estimate"]
+    main(["chain", *claude])
+    assert capsys.readouterr().err.startswith("30 calls")
+    main(["chain", "--generations", "4", "--out", str(out)])
+    records = [json.loads(line) for line in out.read_text().splitlines()]
+    settings = {"learner": "claude", "model": "claude-haiku-5-5", "effort": "medium"}
+    out.write_text("".join(json.dumps({**r, **settings}) + "\n" for r in records))
+    capsys.readouterr()
+    main(["chain", *claude, "--out", str(out), "--resume"])
+    assert capsys.readouterr().err.startswith("18 calls")
+
+
+def test_a_refused_answer_is_kept_beside_the_run(tmp_path, monkeypatch, capsys):
+    class Mumbles(FailsAfter):
+        def learn(self, seen, asked):
+            if self.calls == 0:
+                raise LearnerError("'' is not a word", "what it said")
+            return super().learn(seen, asked)
+
+    monkeypatch.setattr("radix.__main__.ExemplarLearner", lambda: Mumbles(1))
+    out = tmp_path / "chains.jsonl"
+    assert chain_to(out, "--start", "fusional") == 1
+    where = "fusional chain 0, generation 2: '' is not a word"
+    assert where in capsys.readouterr().err
+    note = json.loads((tmp_path / "chains.jsonl.rejected").read_text())
+    assert (note["error"], note["answer"]) == (where, "what it said")
+    assert "what it said" not in out.read_text()

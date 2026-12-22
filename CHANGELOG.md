@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- `pip install -e ".[claude]"` works; it failed because the package folder was never named. `.[api]` installs the results server.
+- `experiment/`: the page says "saved" only when the server does, offers to try again, and no longer posts to localhost from the published site.
+- `api/`: takes only a whole, possible session, and stores it once however often it is sent. **The request changed** from a list of rows to `{id, rows}`.
+- `python -m radix chain`: settings are checked before anything is written, an existing `--out` is never written over, each generation is saved as it is learned, and `--resume` goes on with a run that stopped. Lines also record the commit, the model that answered and the tokens.
+- Claude's answers are checked before they are taught onward; a bad one stops the chain and is kept in `<out>.rejected`.
+- `distinct_words` and `compositionality` treat `dak-mi` and `dakmi` as one word, as the other metrics did.
+- Reported speech holds its speaker to the parser's case and agreement rules: `قال سلمى` and `قال خالدًا` are refused.
+- Stage 2 refuses reserved words as names, and forms more than 100 deep.
+- `analyzer.py` has its own `roots.json`, so `analyze("مكتوب")` finds كتب without being given a lexicon.
+- `game/`: options are shuffled (the answer was always first), `shapes` refuses anything but beats, and the game plays without browser storage.
 - `radix/simulation/`: iterated learning. A language passes down a chain of learners, each taught half of the previous one's words. `python -m radix chain` runs it with a free baseline learner that never splits endings; `--learner claude --model <model>` uses Claude, prints the expected cost first, and `--estimate` stops there. Each generation reports compositionality, distinct words, endings, accuracy on unseen meanings and transmission error; `--out` keeps every word as JSON lines.
 - `radix/morphology/`: invented verb languages for the learning study. A language groups person, number and tense into suffixes: `(person) (number) (tense)` gives `dak-mi-ka-tu`, `(person, number, tense)` gives `dak-li`. `generate_pair(seed)` draws a fresh pair that shares no syllable, and `buildable_from_rest` says whether a held-out cell can be built from the others.
 - `game/`: gammo, an ink-comic game you read by decoding. It opens in the cushion castle with a family puzzle in gammo, and draws each letter's moving or still mark under it. A pages workflow publishes it.

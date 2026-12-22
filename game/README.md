@@ -7,7 +7,7 @@ python3 -m http.server -d game 8000    # then open http://localhost:8000
 node --test game/*.test.js             # the language, the puzzles and the route
 ```
 
-once it's on main, the pages workflow publishes it to rhasanein.github.io/radix/game.
+the pages workflow publishes it to [rhasanein.github.io/radix/game](https://rhasanein.github.io/radix/game/).
 
 ## gammo
 
