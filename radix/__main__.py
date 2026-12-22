@@ -24,6 +24,7 @@ from radix.simulation.learners import ExemplarLearner
 from radix.simulation.run import (
     STARTS,
     check_settings,
+    code_version,
     finished,
     line,
     read_records,
@@ -92,6 +93,7 @@ def chain(args: argparse.Namespace) -> int:
             return 0
         learner = ClaudeLearner(args.model, args.effort)
 
+    code = code_version()
     if args.resume:
         os.truncate(args.out, size)
     # without --out the lines go nowhere, but are written the same way
@@ -108,7 +110,9 @@ def chain(args: argparse.Namespace) -> int:
                 done=done,
             ):
                 # every line says how it was made, so runs can be pooled later
-                record = {**about, **record}
+                record = {**about, "code": code, **record}
+                if record["generation"] and isinstance(learner, ClaudeLearner):
+                    record.update(learner.last_call)
                 records.append(record)
                 out.write(line(record))
                 out.flush()

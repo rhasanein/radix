@@ -10,6 +10,7 @@ import pytest
 from radix.__main__ import main
 from radix.simulation.chain import LearnerError
 from radix.simulation.learners import ExemplarLearner
+from radix.simulation.run import code_version
 
 
 def test_compile_prints_both_stages(capsys):
@@ -116,6 +117,7 @@ def test_each_saved_line_says_how_it_was_made(tmp_path, capsys):
     assert record["learner"] == "exemplar"
     assert record["bottleneck"] == 12
     assert record["model"] is None
+    assert record["code"] == code_version()
 
 
 @pytest.mark.parametrize(

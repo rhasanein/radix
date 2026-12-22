@@ -76,6 +76,7 @@ class ClaudeLearner:
         self.effort = effort
         self.client = client
         self.usage: list[tuple[int, int]] = []  # input and output tokens per call
+        self.last_call: dict[str, Any] = {}  # what to save about the latest one
 
     def learn(self, seen: Words, asked: list[Meaning]) -> Words:
         options: dict[str, Any] = {}
@@ -100,7 +101,12 @@ class ClaudeLearner:
             raise LearnerError(f"the call to {self.model} failed: {e}") from e
         # counted before anything is checked: a useless answer is billed too
         self.usage.append((response.usage.input_tokens, response.usage.output_tokens))
-        text = "".join(b.text for b in response.content if b.type == "text")
+        self.last_call = {
+            "answered_by": _answered_by(response),
+            "input_tokens": response.usage.input_tokens,
+            "output_tokens": response.usage.output_tokens,
+        }
+        text = _final_text(response.content)
         if response.stop_reason != "end_turn":
             raise LearnerError(
                 f"{self.model} stopped early: {response.stop_reason}", text
@@ -153,6 +159,25 @@ def parse(text: str, asked: list[Meaning]) -> Words:
 def estimate(model: str, calls: int) -> float:
     """Rough dollars for `calls` generations, before anything is spent."""
     return calls * _price(model, *TOKENS_PER_CALL)
+
+
+def _answered_by(response: Any) -> str:
+    """The model whose words these are, which a refusal fallback can change."""
+    for step in response.usage.iterations or []:
+        if step.type == "fallback_message":
+            return step.model
+    return response.model
+
+
+def _final_text(content: list[Any]) -> str:
+    """The answer, without what a model wrote before it handed over to another."""
+    text = ""
+    for block in content:
+        if block.type == "fallback":
+            text = ""
+        elif block.type == "text":
+            text += block.text
+    return text
 
 
 def _api_errors() -> tuple[type[Exception], ...]:

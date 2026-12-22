@@ -160,9 +160,12 @@ class FakeClaude:
         asked = request["messages"][0]["content"].split("meanings:\n\n")[1].splitlines()
         answer = {"words": [{"meaning": m, "word": self.word} for m in asked]}
         return SimpleNamespace(
+            model=request["model"],
             stop_reason=self.stop_reason,
             content=[SimpleNamespace(type="text", text=json.dumps(answer))],
-            usage=SimpleNamespace(input_tokens=1_000, output_tokens=2_000),
+            usage=SimpleNamespace(
+                input_tokens=1_000, output_tokens=2_000, iterations=None
+            ),
         )
 
 
@@ -184,6 +187,34 @@ def test_only_some_models_get_a_refusal_fallback():
     chain_of(a, ClaudeLearner("claude-opus-5-5", client=dear), generations=1)
     assert "fallbacks" not in cheap.requests[0]
     assert dear.requests[0]["fallbacks"] == "default"
+
+
+def test_a_call_says_which_model_answered():
+    walk = Meaning("walk", Cell("1", "sg", "past"))
+    fake = FakeClaude()
+    learner = ClaudeLearner("claude-opus-5-5", client=fake)
+    learner.learn({}, [walk])
+    assert learner.last_call == {
+        "answered_by": "claude-opus-5-5",
+        "input_tokens": 1_000,
+        "output_tokens": 2_000,
+    }
+
+    # The model declined partway and another one finished the job: the words
+    # are the second model's, and the first one's half answer is dropped.
+    def hand_over(**request):
+        response = fake.create(**request)
+        half = SimpleNamespace(type="text", text='{"words": [')
+        response.content = [half, SimpleNamespace(type="fallback"), *response.content]
+        response.usage.iterations = [
+            SimpleNamespace(type="message", model="claude-opus-5-5"),
+            SimpleNamespace(type="fallback_message", model="claude-sonnet-5-5"),
+        ]
+        return response
+
+    fake.beta.messages.create = hand_over
+    assert learner.learn({}, [walk]) == {walk: "dak-mi"}
+    assert learner.last_call["answered_by"] == "claude-sonnet-5-5"
 
 
 def test_a_refusal_stops_the_chain():

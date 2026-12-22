@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from collections.abc import Callable, Iterable, Iterator, Mapping
+from pathlib import Path
 from typing import Any
 
 from radix.morphology.generator import generate_languages
@@ -32,6 +34,25 @@ def check_settings(chains: int, generations: int, bottleneck: int) -> None:
 
 # The finished generations of each chain, by start and chain number.
 Done = Mapping[tuple[str, int], list[Generation]]
+
+
+def code_version() -> str | None:
+    """The commit this code is at, "-dirty" if edited since; None outside git.
+
+    The prompt and the metrics live in the code, so a saved line that names
+    its commit can be traced back to both.
+    """
+    try:
+        done = subprocess.run(
+            ["git", "describe", "--always", "--dirty", "--exclude=*"],
+            cwd=Path(__file__).parent,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return done.stdout.strip()
 
 
 def run_chains(
