@@ -8,9 +8,9 @@ from typing import Any
 
 from radix.morphology.generator import generate_languages
 from radix.morphology.languages import AGGLUTINATIVE, FUSIONAL, INTERMEDIATE
-from radix.simulation.chain import Learner, run_chain
+from radix.simulation.chain import Learner, pass_down
 from radix.simulation.meanings import all_meanings, speak
-from radix.simulation.metrics import summarize
+from radix.simulation.metrics import measure
 
 STARTS = {
     "agglutinative": AGGLUTINATIVE,
@@ -43,29 +43,29 @@ def run_chains(
 
     Chain i of every start uses seed + i, so the three starting languages in
     a chain share their stems and the random choices of who is taught what.
-    They never share a suffix. Records come out a chain at a time, so a long
-    run can be saved as it goes; `progress` gets a line per generation.
+    They never share a suffix. Each record comes out as soon as its learner
+    has answered, so a run that stops halfway keeps every generation it
+    finished; `progress` gets a line for each.
     """
     for i in range(chains):
         languages = generate_languages(seed + i, {s: STARTS[s] for s in starts})
         for start in starts:
             words = speak(languages[start], seed + i)
-            label = f"{start} chain {i}"
-
-            def report(g, label=label):
-                if progress:
-                    progress(f"{label}: generation {g.number} of {generations}")
-
-            chain = run_chain(words, learner, generations, bottleneck, seed + i, report)
-            for generation, row in zip(chain, summarize(chain)):
+            before = None
+            for g in pass_down(words, learner, generations, bottleneck, seed + i):
+                if progress and g.number:
+                    progress(
+                        f"{start} chain {i}: generation {g.number} of {generations}"
+                    )
                 yield {
                     "start": start,
                     "chain": i,
                     "seed": seed + i,
-                    **row,
-                    "seen": sorted(m.describe() for m in generation.seen),
-                    "words": {m.describe(): w for m, w in generation.words.items()},
+                    **measure(g, before),
+                    "seen": sorted(m.describe() for m in g.seen),
+                    "words": {m.describe(): w for m, w in g.words.items()},
                 }
+                before = g
 
 
 def table(records: list[dict[str, Any]]) -> str:

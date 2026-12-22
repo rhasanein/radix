@@ -76,25 +76,29 @@ def transmission_error(before: Words, after: Words) -> float:
     return total / len(before)
 
 
+def measure(
+    generation: Generation, before: Generation | None = None
+) -> dict[str, float | int]:
+    """Every metric for one generation. The last two compare it with `before`,
+    the generation that taught it, so generation zero has neither."""
+    row: dict[str, float | int] = {
+        "generation": generation.number,
+        "compositionality": round(compositionality(generation.words), 3),
+        "topsim": round(topographic_similarity(generation.words), 3),
+        "distinct_words": round(distinct_words(generation.words), 3),
+        "endings": endings(generation.words),
+    }
+    if before:
+        row["unseen_accuracy"] = round(unseen_accuracy(generation, before), 3)
+        row["transmission_error"] = round(
+            transmission_error(before.words, generation.words), 3
+        )
+    return row
+
+
 def summarize(chain: list[Generation]) -> list[dict[str, float | int]]:
-    """One row per generation, ready to print or save."""
-    rows = []
-    for i, generation in enumerate(chain):
-        row: dict[str, float | int] = {
-            "generation": generation.number,
-            "compositionality": round(compositionality(generation.words), 3),
-            "topsim": round(topographic_similarity(generation.words), 3),
-            "distinct_words": round(distinct_words(generation.words), 3),
-            "endings": endings(generation.words),
-        }
-        if i:
-            before = chain[i - 1]
-            row["unseen_accuracy"] = round(unseen_accuracy(generation, before), 3)
-            row["transmission_error"] = round(
-                transmission_error(before.words, generation.words), 3
-            )
-        rows.append(row)
-    return rows
+    """One row per generation of a finished chain."""
+    return [measure(g, before) for before, g in zip([None, *chain], chain)]
 
 
 def _buildable(meaning, words: Words) -> bool:

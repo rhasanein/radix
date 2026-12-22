@@ -8,6 +8,7 @@ import shutil
 import pytest
 
 from radix.__main__ import main
+from radix.simulation.learners import ExemplarLearner
 
 
 def test_compile_prints_both_stages(capsys):
@@ -141,3 +142,25 @@ def test_an_existing_file_is_never_written_over(tmp_path, capsys):
     assert main(["chain", "--out", str(out)]) == 1
     assert "already exists" in capsys.readouterr().err
     assert out.read_text() == "a run that cost money\n"
+
+
+class FailsAfter:
+    """An exemplar learner that breaks after `calls` answers, as an API can."""
+
+    def __init__(self, calls):
+        self.calls = calls
+
+    def learn(self, seen, asked):
+        if self.calls == 0:
+            raise RuntimeError("the connection dropped")
+        self.calls -= 1
+        return ExemplarLearner().learn(seen, asked)
+
+
+def test_a_learner_that_fails_costs_nothing_that_came_before(tmp_path, monkeypatch):
+    monkeypatch.setattr("radix.__main__.ExemplarLearner", lambda: FailsAfter(2))
+    out = tmp_path / "chains.jsonl"
+    with pytest.raises(RuntimeError, match="dropped"):
+        main(["chain", "--start", "fusional", "--out", str(out)])
+    saved = [json.loads(line) for line in out.read_text().splitlines()]
+    assert [record["generation"] for record in saved] == [0, 1, 2]
