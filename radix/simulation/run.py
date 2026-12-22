@@ -8,7 +8,7 @@ from typing import Any
 
 from radix.morphology.generator import generate_languages
 from radix.morphology.languages import AGGLUTINATIVE, FUSIONAL, INTERMEDIATE
-from radix.simulation.chain import Generation, Learner, pass_down
+from radix.simulation.chain import Generation, Learner, LearnerError, pass_down
 from radix.simulation.meanings import all_meanings, speak
 from radix.simulation.metrics import measure
 
@@ -60,22 +60,26 @@ def run_chains(
             words = speak(languages[start], seed + i)
             saved = done.get((start, i), [])
             before = saved[-1] if saved else None
-            for g in pass_down(
-                words, learner, generations, bottleneck, seed + i, saved
-            ):
-                if progress and g.number:
-                    progress(
-                        f"{start} chain {i}: generation {g.number} of {generations}"
-                    )
-                yield {
-                    "start": start,
-                    "chain": i,
-                    "seed": seed + i,
-                    **measure(g, before),
-                    "seen": sorted(m.describe() for m in g.seen),
-                    "words": {m.describe(): w for m, w in g.words.items()},
-                }
-                before = g
+            try:
+                for g in pass_down(
+                    words, learner, generations, bottleneck, seed + i, saved
+                ):
+                    if progress and g.number:
+                        progress(
+                            f"{start} chain {i}: generation {g.number} of {generations}"
+                        )
+                    yield {
+                        "start": start,
+                        "chain": i,
+                        "seed": seed + i,
+                        **measure(g, before),
+                        "seen": sorted(m.describe() for m in g.seen),
+                        "words": {m.describe(): w for m, w in g.words.items()},
+                    }
+                    before = g
+            except LearnerError as e:
+                where = f"{start} chain {i}, generation {before.number + 1}"
+                raise LearnerError(f"{where}: {e}", e.answer) from e
 
 
 def read_records(path: str) -> tuple[list[dict[str, Any]], int]:

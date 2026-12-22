@@ -11,7 +11,7 @@ import pytest
 
 from radix.morphology import Cell
 from radix.morphology.generator import generate_pair, make_stems
-from radix.simulation.chain import run_chain
+from radix.simulation.chain import LearnerError, run_chain
 from radix.simulation.claude import ClaudeLearner, estimate, parse
 from radix.simulation.learners import ExemplarLearner
 from radix.simulation.meanings import VERBS, Meaning, all_meanings, speak
@@ -191,14 +191,60 @@ def test_a_refusal_stops_the_chain():
     learner = ClaudeLearner(
         "claude-haiku-5-5", client=FakeClaude(stop_reason="refusal")
     )
-    with pytest.raises(RuntimeError, match="refusal"):
+    with pytest.raises(LearnerError, match="refusal"):
         chain_of(a, learner, generations=1)
+    assert learner.cost > 0  # it was billed all the same
 
 
-def test_a_missing_meaning_is_an_error():
-    asked = all_meanings(("walk",))
-    with pytest.raises(ValueError, match="no word"):
-        parse({"words": [{"meaning": asked[0].describe(), "word": "dak"}]}, asked)
+WALK = Meaning("walk", Cell("1", "sg", "past"))
+EAT = Meaning("eat", Cell("1", "sg", "past"))
+
+
+def answer(*pairs):
+    return json.dumps({"words": [{"meaning": m, "word": w} for m, w in pairs]})
+
+
+def test_a_good_answer_is_read_in_the_order_asked():
+    text = answer((EAT.describe(), " pel-mi "), (WALK.describe(), "dak"))
+    assert list(parse(text, [WALK, EAT]).items()) == [(WALK, "dak"), (EAT, "pel-mi")]
+
+
+@pytest.mark.parametrize(
+    ("text", "problem"),
+    [
+        (answer((WALK.describe(), "dak")), "no word for 'eat, first"),
+        (
+            answer((WALK.describe(), "dak"), (EAT.describe(), "  ")),
+            "'' is not a word",
+        ),
+        (
+            answer((WALK.describe(), "dak"), (EAT.describe(), "I don't know")),
+            "is not a word",
+        ),
+        (
+            answer((WALK.describe(), "dak"), (EAT.describe(), "pel-")),
+            "'pel-' is not a word",
+        ),
+        (
+            answer(
+                (WALK.describe(), "dak"),
+                (EAT.describe(), "pel"),
+                (WALK.describe(), "tor"),
+            ),
+            "'walk, first person singular, past' answered 2 times",
+        ),
+        (
+            answer((WALK.describe(), "dak"), (EAT.describe(), "pel"), ("swim", "lum")),
+            "'swim' was not asked",
+        ),
+        ("", "not an answer"),
+        ('{"words": 3}', "not an answer"),
+    ],
+)
+def test_a_bad_answer_is_refused_and_kept(text, problem):
+    with pytest.raises(LearnerError, match=problem) as error:
+        parse(text, [WALK, EAT])
+    assert error.value.answer == text
 
 
 def test_cost_is_counted_from_reported_tokens():

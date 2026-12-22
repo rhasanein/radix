@@ -12,9 +12,19 @@ from radix.simulation.meanings import Meaning
 Words = dict[Meaning, str]
 
 
+class LearnerError(RuntimeError):
+    """A learner gave nothing usable. `answer` is what it did say, if anything."""
+
+    def __init__(self, reason: str, answer: str | None = None):
+        super().__init__(reason)
+        self.answer = answer
+
+
 class Learner(Protocol):
     def learn(self, seen: Words, asked: list[Meaning]) -> Words:
-        """Study `seen`, then give a word for every meaning in `asked`."""
+        """Study `seen`, then give a word for every meaning in `asked`.
+
+        Raises LearnerError if it can't."""
         ...
 
 

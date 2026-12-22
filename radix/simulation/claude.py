@@ -11,9 +11,11 @@ Calls cost money, billed by the Claude API (not a claude.ai plan). Run
 from __future__ import annotations
 
 import json
+import re
+from collections import Counter
 from typing import Any
 
-from radix.simulation.chain import Words
+from radix.simulation.chain import LearnerError, Words
 from radix.simulation.meanings import Meaning
 
 SYSTEM = (
@@ -59,6 +61,11 @@ _FALLBACK_MODELS = {"claude-sonnet-5-5", "claude-opus-5-5"}
 TOKENS_PER_CALL = (1_200, 2_000)
 
 
+# What a word of these languages can look like: letters, with hyphens between
+# pieces. The generator only makes such words, and the metrics rely on it.
+_WORD = re.compile(r"[a-z]+(-[a-z]+)*")
+
+
 class ClaudeLearner:
     def __init__(self, model: str, effort: str = "medium", client: Any = None):
         if client is None:
@@ -77,22 +84,28 @@ class ClaudeLearner:
                 "betas": ["server-side-fallback-2026-07-01"],
                 "fallbacks": "default",
             }
-        response = self.client.beta.messages.create(
-            model=self.model,
-            max_tokens=16_000,
-            system=SYSTEM,
-            messages=[{"role": "user", "content": prompt(seen, asked)}],
-            output_config={
-                "effort": self.effort,
-                "format": {"type": "json_schema", "schema": SCHEMA},
-            },
-            **options,
-        )
-        if response.stop_reason != "end_turn":
-            raise RuntimeError(f"{self.model} stopped early: {response.stop_reason}")
+        try:
+            response = self.client.beta.messages.create(
+                model=self.model,
+                max_tokens=16_000,
+                system=SYSTEM,
+                messages=[{"role": "user", "content": prompt(seen, asked)}],
+                output_config={
+                    "effort": self.effort,
+                    "format": {"type": "json_schema", "schema": SCHEMA},
+                },
+                **options,
+            )
+        except _api_errors() as e:
+            raise LearnerError(f"the call to {self.model} failed: {e}") from e
+        # counted before anything is checked: a useless answer is billed too
         self.usage.append((response.usage.input_tokens, response.usage.output_tokens))
-        text = next(block.text for block in response.content if block.type == "text")
-        return parse(json.loads(text), asked)
+        text = "".join(b.text for b in response.content if b.type == "text")
+        if response.stop_reason != "end_turn":
+            raise LearnerError(
+                f"{self.model} stopped early: {response.stop_reason}", text
+            )
+        return parse(text, asked)
 
     @property
     def cost(self) -> float:
@@ -109,17 +122,46 @@ def prompt(seen: Words, asked: list[Meaning]) -> str:
     )
 
 
-def parse(answer: dict, asked: list[Meaning]) -> Words:
-    said = {item["meaning"].strip(): item["word"].strip() for item in answer["words"]}
-    missing = [m.describe() for m in asked if m.describe() not in said]
-    if missing:
-        raise ValueError(f"no word for {missing[0]!r}")
-    return {m: said[m.describe()] for m in asked}
+def parse(text: str, asked: list[Meaning]) -> Words:
+    """Read an answer, or raise LearnerError saying what is wrong with it.
+
+    The schema makes the answer JSON of the right shape, but it can't say that
+    each meaning comes exactly once or that a word is a word. Whatever got
+    through here would be taught to the next learner as if it were language.
+    """
+    try:
+        items = json.loads(text)["words"]
+        said = [(item["meaning"].strip(), item["word"].strip()) for item in items]
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        raise LearnerError(f"not an answer: {e!r}", text) from e
+
+    wanted = {m.describe(): m for m in asked}
+    times = Counter(meaning for meaning, _ in said)
+    problems = [f"no word for {m!r}" for m in wanted if m not in times]
+    problems += [f"{m!r} answered {n} times" for m, n in times.items() if n > 1]
+    problems += [f"{m!r} was not asked" for m in times if m not in wanted]
+    problems += [
+        f"{word!r} is not a word" for _, word in said if not _WORD.fullmatch(word)
+    ]
+    if problems:
+        more = f"; and {len(problems) - 3} more" if len(problems) > 3 else ""
+        raise LearnerError("; ".join(problems[:3]) + more, text)
+    words = {wanted[meaning]: word for meaning, word in said}
+    return {m: words[m] for m in asked}
 
 
 def estimate(model: str, calls: int) -> float:
     """Rough dollars for `calls` generations, before anything is spent."""
     return calls * _price(model, *TOKENS_PER_CALL)
+
+
+def _api_errors() -> tuple[type[Exception], ...]:
+    """What the API client raises, or nothing when it isn't installed."""
+    try:
+        import anthropic
+    except ImportError:
+        return ()
+    return (anthropic.APIError,)
 
 
 def _price(model: str, input_tokens: int, output_tokens: int) -> float:

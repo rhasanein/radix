@@ -18,6 +18,7 @@ import sys
 
 from radix.compiler import to_javascript, to_lisp
 from radix.compiler.run import run_sentence
+from radix.simulation.chain import LearnerError
 from radix.simulation.claude import ClaudeLearner, estimate
 from radix.simulation.learners import ExemplarLearner
 from radix.simulation.run import (
@@ -48,7 +49,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         mechanisms = [m for m in RANKING if m not in args.without]
         result = parse(args.sentence, mechanisms)
-    except (ValueError, OSError) as e:  # ParseError included
+    except (ValueError, OSError, LearnerError) as e:  # ParseError included
         print(f"error: {e}", file=sys.stderr)
         return 1
 
@@ -111,7 +112,9 @@ def chain(args: argparse.Namespace) -> int:
                 records.append(record)
                 out.write(line(record))
                 out.flush()
-        except BaseException:  # Ctrl-C included
+        except BaseException as e:  # Ctrl-C included
+            if args.out and isinstance(e, LearnerError) and e.answer is not None:
+                _keep_rejected(f"{args.out}.rejected", about, e)
             if args.out:
                 print(
                     f"stopped; what finished is in {args.out}, and the same command"
@@ -124,6 +127,13 @@ def chain(args: argparse.Namespace) -> int:
                 print(f"spent ${learner.cost:.2f}", file=sys.stderr)
     print(table(records))
     return 0
+
+
+def _keep_rejected(path: str, about: dict, error: LearnerError) -> None:
+    """Note an answer that was refused, beside the run and never in it."""
+    note = {**about, "error": str(error), "answer": error.answer}
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(line(note))
 
 
 def _saved(args: argparse.Namespace, about: dict) -> tuple[list[dict], int]:

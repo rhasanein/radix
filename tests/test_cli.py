@@ -8,6 +8,7 @@ import shutil
 import pytest
 
 from radix.__main__ import main
+from radix.simulation.chain import LearnerError
 from radix.simulation.learners import ExemplarLearner
 
 
@@ -237,3 +238,20 @@ def test_the_estimate_counts_only_the_calls_left(tmp_path, capsys):
     capsys.readouterr()
     main(["chain", *claude, "--out", str(out), "--resume"])
     assert capsys.readouterr().err.startswith("18 calls")
+
+
+def test_a_refused_answer_is_kept_beside_the_run(tmp_path, monkeypatch, capsys):
+    class Mumbles(FailsAfter):
+        def learn(self, seen, asked):
+            if self.calls == 0:
+                raise LearnerError("'' is not a word", "what it said")
+            return super().learn(seen, asked)
+
+    monkeypatch.setattr("radix.__main__.ExemplarLearner", lambda: Mumbles(1))
+    out = tmp_path / "chains.jsonl"
+    assert chain_to(out, "--start", "fusional") == 1
+    where = "fusional chain 0, generation 2: '' is not a word"
+    assert where in capsys.readouterr().err
+    note = json.loads((tmp_path / "chains.jsonl.rejected").read_text())
+    assert (note["error"], note["answer"]) == (where, "what it said")
+    assert "what it said" not in out.read_text()
