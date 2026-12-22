@@ -1,3 +1,7 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "radix"
 version = "0.1.0"
@@ -13,6 +17,13 @@ claude = ["anthropic>=2.23"]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8"]
+
+# only radix/ is the package: game/, api/ and the rest stay in the repo
+[tool.setuptools.packages.find]
+include = ["radix*"]
+
+[tool.setuptools.package-data]
+radix = ["data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

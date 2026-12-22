@@ -7,3 +7,8 @@ __pycache__/
 
 # participant data stays out of git
 *.db
+
+# what installing and building leave behind
+*.egg-info/
+build/
+dist/

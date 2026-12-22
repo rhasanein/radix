@@ -15,6 +15,21 @@ jobs:
       - run: uv run --python ${{ matrix.python }} ruff format --check
       - run: uv run --python ${{ matrix.python }} ruff check
       - run: uv run --python ${{ matrix.python }} pytest -q
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+      # what the readme says to type, then a wheel used far from the repo, so
+      # a file the package forgot to include is missed here and not by a reader
+      - run: pip install -e ".[claude]"
+      - run: |
+          pip wheel --no-deps -w dist .
+          python -m venv /tmp/clean
+          /tmp/clean/bin/pip install dist/*.whl
+          cd /tmp && clean/bin/python -m radix compile "ضربت موسى سلمى"
   game:
     runs-on: ubuntu-latest
     steps:
