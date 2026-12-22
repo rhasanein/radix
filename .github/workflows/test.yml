@@ -24,7 +24,8 @@ jobs:
           python-version: "3.10"
       # what the readme says to type, then a wheel used far from the repo, so
       # a file the package forgot to include is missed here and not by a reader
-      - run: pip install -e ".[claude]"
+      - run: pip install -e ".[claude,api]"
+      - run: python -c "import anthropic, api.main"
       - run: |
           pip wheel --no-deps -w dist .
           python -m venv /tmp/clean

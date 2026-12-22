@@ -57,7 +57,16 @@ def save_results(rows: list[Row]):
         db.executemany(
             "insert into results values (?, ?, ?, ?, ?, ?, ?, ?)",
             [
-                (session, received_at, r.language, r.trial, r.target, r.choice, r.position, r.ms)
+                (
+                    session,
+                    received_at,
+                    r.language,
+                    r.trial,
+                    r.target,
+                    r.choice,
+                    r.position,
+                    r.ms,
+                )
                 for r in rows
             ],
         )

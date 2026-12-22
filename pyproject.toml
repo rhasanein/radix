@@ -14,9 +14,11 @@ authors = [{ name = "rhasanein" }]
 [project.optional-dependencies]
 # only for chains with Claude as the learner: pip install -e ".[claude]"
 claude = ["anthropic>=2.23"]
+# only for the server that receives experiment results: pip install -e ".[api]"
+api = ["fastapi>=0.115", "uvicorn>=0.30"]
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.8"]
+dev = ["pytest>=8", "ruff>=0.8", "fastapi>=0.115", "httpx2>=2"]
 
 # only radix/ is the package: game/, api/ and the rest stay in the repo
 [tool.setuptools.packages.find]
@@ -28,6 +30,3 @@ radix = ["data/*.json"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-
-[tool.ruff]
-extend-exclude = ["api"]
