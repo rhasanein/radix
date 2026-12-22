@@ -20,6 +20,16 @@ from radix.compiler.to_javascript import MAX_DEPTH
             "قالت ليلى أكل الخبز زيد",
             "(say :agent layla :message (eat :agent zaid :patient bread))",
         ),
+        # A speaker whose case shows, and is the right one.
+        (
+            "قالَ خالدٌ ضرب موسى سلمى",
+            "(say :agent khalid :message (hit :agent musa :patient salma))",
+        ),
+        # Only people have to agree right after the verb, here as anywhere.
+        (
+            "قال القطة ضرب موسى سلمى",
+            "(say :agent cat :message (hit :agent musa :patient salma))",
+        ),
         # A colon after the speaker is punctuation, not a word.
         (
             "قال موسى: ضرب عيسى سلمى",
@@ -48,7 +58,12 @@ def test_reported_sentence_compiles_to_nested_calls():
 @pytest.mark.parametrize(
     ("sentence", "error"),
     [
-        ("قالت موسى ضرب عيسى سلمى", "needs a feminine speaker"),
+        # The speaker is a subject, so the parser's grammar applies to it.
+        ("قالت موسى ضرب عيسى سلمى", "cannot take a masculine subject"),
+        ("قال سلمى ضرب موسى عيسى", "right after the verb needs its ت"),
+        ("قال خالدًا ضرب موسى سلمى", "accusative, so it cannot be the subject"),
+        ("قال خالدا ضرب موسى سلمى", "accusative, so it cannot be the subject"),
+        ("قال زيدٍ ضرب موسى سلمى", "genitive, so it cannot be the subject"),
         ("قال موسى", "needs a speaker and a sentence"),
         ("قال عمر ضرب عيسى سلمى", "unknown word: عمر"),
         # The message has to compile on its own terms.

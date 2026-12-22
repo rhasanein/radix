@@ -11,34 +11,53 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from radix.syntax.models import Case, Gender, NounUse, Sentence, Stance, Verdict
+from radix.syntax.models import (
+    Case,
+    Gender,
+    NounUse,
+    Sentence,
+    Stance,
+    VerbUse,
+    Verdict,
+)
 
 Mechanism = Callable[[Sentence, NounUse, NounUse], Verdict]
+
+_CASE_FOR = {"subject": Case.NOMINATIVE, "object": Case.ACCUSATIVE}
 
 
 def case(sentence: Sentence, subject: NounUse, object: NounUse) -> Verdict:
     """The subject is nominative and the object accusative, where it shows."""
-    roles = ((subject, "subject", Case.NOMINATIVE), (object, "object", Case.ACCUSATIVE))
-    for noun, role, wanted in roles:
-        if noun.case is not None and noun.case is not wanted:
+    return case_of((subject, "subject"), (object, "object"))
+
+
+def case_of(*roles: tuple[NounUse, str]) -> Verdict:
+    """The case rule for however many nouns a verb has: قال has only a subject."""
+    for noun, role in roles:
+        if noun.case is not None and noun.case is not _CASE_FOR[role]:
             reason = f"{noun.text} is {noun.case.value}, so it cannot be the {role}"
             return Verdict("case", Stance.OPPOSES, reason, fatal=True)
 
-    shown = [f"{n.text} is {n.case.value}" for n, _, _ in roles if n.case is not None]
+    shown = [f"{n.text} is {n.case.value}" for n, _ in roles if n.case is not None]
     if not shown:
         return Verdict("case", Stance.SILENT, "no case ending is visible")
     return Verdict("case", Stance.SUPPORTS, " and ".join(shown))
 
 
 def agreement(sentence: Sentence, subject: NounUse, object: NounUse) -> Verdict:
-    """The verb's gender matches its subject, with the exceptions Arabic allows.
+    """The verb's gender matches its subject, whatever the object is."""
+    return agreement_of(sentence.verb, subject)
+
+
+def agreement_of(verb: VerbUse, subject: NounUse) -> Verdict:
+    """Gender agreement, with the exceptions Arabic allows.
 
     A subject before the verb needs full agreement. After the verb, a
     feminine ت rules out a masculine subject, and a woman named right after
     the verb needs the ت. A feminine subject separated from the verb, or one
     that is not a person, may go without it, so that only counts against.
     """
-    verb, noun = sentence.verb, subject.noun
+    noun = subject.noun
     if verb.gender is noun.gender:
         reason = f"{verb.text} and {subject.text} are both {noun.gender.value}"
         return Verdict("agreement", Stance.SUPPORTS, reason)
