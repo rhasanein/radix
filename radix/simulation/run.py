@@ -9,7 +9,7 @@ from typing import Any
 from radix.morphology.generator import generate_languages
 from radix.morphology.languages import AGGLUTINATIVE, FUSIONAL, INTERMEDIATE
 from radix.simulation.chain import Learner, run_chain
-from radix.simulation.meanings import speak
+from radix.simulation.meanings import all_meanings, speak
 from radix.simulation.metrics import summarize
 
 STARTS = {
@@ -17,6 +17,17 @@ STARTS = {
     "intermediate": INTERMEDIATE,
     "fusional": FUSIONAL,
 }
+
+
+def check_settings(chains: int, generations: int, bottleneck: int) -> None:
+    """Raise ValueError for a run that can't be done, before it touches anything."""
+    if chains < 1:
+        raise ValueError(f"chains must be at least 1, got {chains}")
+    if generations < 1:
+        raise ValueError(f"generations must be at least 1, got {generations}")
+    words = len(all_meanings())
+    if not 1 <= bottleneck <= words:
+        raise ValueError(f"bottleneck must be 1 to {words}, got {bottleneck}")
 
 
 def run_chains(

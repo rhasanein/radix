@@ -114,3 +114,30 @@ def test_each_saved_line_says_how_it_was_made(tmp_path, capsys):
     assert record["learner"] == "exemplar"
     assert record["bottleneck"] == 12
     assert record["model"] is None
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (["--bottleneck", "49"], "bottleneck must be 1 to 48, got 49"),
+        (["--bottleneck", "0"], "bottleneck must be 1 to 48, got 0"),
+        (["--chains", "-1"], "chains must be at least 1, got -1"),
+        (["--generations", "0"], "generations must be at least 1, got 0"),
+        (["--learner", "claude", "--model", "claude-2"], "no price for claude-2"),
+    ],
+)
+def test_a_bad_setting_is_refused_before_the_file_is_made(
+    tmp_path, capsys, argv, message
+):
+    out = tmp_path / "chains.jsonl"
+    assert main(["chain", *argv, "--out", str(out)]) == 1
+    assert message in capsys.readouterr().err
+    assert not out.exists()
+
+
+def test_an_existing_file_is_never_written_over(tmp_path, capsys):
+    out = tmp_path / "chains.jsonl"
+    out.write_text("a run that cost money\n")
+    assert main(["chain", "--out", str(out)]) == 1
+    assert "already exists" in capsys.readouterr().err
+    assert out.read_text() == "a run that cost money\n"

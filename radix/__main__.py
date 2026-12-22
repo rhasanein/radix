@@ -20,16 +20,16 @@ from radix.compiler import to_javascript, to_lisp
 from radix.compiler.run import run_sentence
 from radix.simulation.claude import ClaudeLearner, estimate
 from radix.simulation.learners import ExemplarLearner
-from radix.simulation.run import STARTS, line, run_chains, table
+from radix.simulation.run import STARTS, check_settings, line, run_chains, table
 from radix.syntax import RANKING, parse
 from radix.syntax.models import Parse
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _arguments().parse_args(argv)
-    if args.command == "chain":
-        return chain(args)
     try:
+        if args.command == "chain":
+            return chain(args)
         if args.command == "compile":
             lisp = to_lisp(args.sentence)
             print(lisp)
@@ -40,7 +40,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         mechanisms = [m for m in RANKING if m not in args.without]
         result = parse(args.sentence, mechanisms)
-    except ValueError as e:  # ParseError included
+    except (ValueError, OSError) as e:  # ParseError included
         print(f"error: {e}", file=sys.stderr)
         return 1
 
@@ -52,14 +52,21 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def chain(args: argparse.Namespace) -> int:
-    """Iterated learning: print the metrics, and save every word with --out."""
+    """Iterated learning: print the metrics, and save every word with --out.
+
+    Everything that can be wrong with the request is found before the output
+    file is opened, and an existing file is never written over: it may hold
+    a run that was paid for.
+    """
+    check_settings(args.chains, args.generations, args.bottleneck)
+    if args.out and os.path.exists(args.out):
+        raise ValueError(f"{args.out} already exists; give --out a new name")
     starts = args.start or list(STARTS)
     if args.learner == "exemplar":
         learner = ExemplarLearner()
     else:
         if not args.model:
-            print("error: --learner claude needs --model", file=sys.stderr)
-            return 1
+            raise ValueError("--learner claude needs --model")
         calls = len(starts) * args.chains * args.generations
         cost = estimate(args.model, calls)
         print(f"{calls} calls to {args.model}, about ${cost:.2f}", file=sys.stderr)
@@ -74,7 +81,7 @@ def chain(args: argparse.Namespace) -> int:
     }
     records = []
     # without --out the lines go nowhere, but are written the same way
-    with open(args.out or os.devnull, "w", encoding="utf-8") as out:
+    with open(args.out or os.devnull, "a", encoding="utf-8") as out:
         for record in run_chains(
             starts,
             learner,
