@@ -19,6 +19,7 @@ compile. The compiler would rather stop than guess at the meaning.
 from __future__ import annotations
 
 from radix.arabic import TA, split_words
+from radix.compiler.to_javascript import MAX_DEPTH
 from radix.syntax import parse
 from radix.syntax.lexicon import default_lexicon
 from radix.syntax.models import Gender
@@ -28,13 +29,18 @@ SAY = "قال"
 
 
 def to_lisp(sentence: str) -> str:
-    words = split_words(sentence)
+    return _sentence(split_words(sentence), 1)
+
+
+def _sentence(words: list[str], depth: int) -> str:
+    if depth > MAX_DEPTH:  # as deep as stage 2 will read
+        raise ValueError(f"reports nest more than {MAX_DEPTH - 1} deep")
     if words and read_word(words[0]).bare in (SAY, SAY + TA):
-        return _report(words)
-    return _clause(sentence)
+        return _report(words, depth)
+    return _clause(" ".join(words))
 
 
-def _report(words: list[str]) -> str:
+def _report(words: list[str], depth: int) -> str:
     """قال, a speaker, then the sentence they said."""
     verb = read_word(words[0]).bare
     if len(words) < 3:
@@ -49,7 +55,7 @@ def _report(words: list[str]) -> str:
     if verb.endswith(TA) and speaker.gender is Gender.MASCULINE:
         raise ValueError(f"{verb} needs a feminine speaker, but {words[1]} is not")
 
-    message = to_lisp(" ".join(words[2:]))
+    message = _sentence(words[2:], depth + 1)
     return f"(say :agent {speaker.gloss} :message {message})"
 
 

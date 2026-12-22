@@ -13,7 +13,7 @@ import subprocess
 import pytest
 
 from radix.compiler import compile_sentence, to_javascript, to_lisp
-from radix.compiler.to_javascript import RESERVED, Form, read, tokenize
+from radix.compiler.to_javascript import MAX_DEPTH, RESERVED, Form, read, tokenize
 from radix.syntax.lexicon import default_lexicon
 
 CONTRACT = [
@@ -147,6 +147,17 @@ def test_bad_forms_are_refused(lisp, message):
 
 def test_a_reserved_word_can_be_a_key():
     assert to_javascript("(teach :class musa)") == "teach({class: musa});"
+
+
+def nested(depth):
+    return "(say :message " * (depth - 1) + "(rain)" + ")" * (depth - 1)
+
+
+def test_forms_nest_up_to_a_limit():
+    assert to_javascript(nested(MAX_DEPTH)).count("say(") == MAX_DEPTH - 1
+    for depth in (MAX_DEPTH + 1, 100_000):
+        with pytest.raises(ValueError, match="nest more than 100 deep"):
+            to_javascript(nested(depth))
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")

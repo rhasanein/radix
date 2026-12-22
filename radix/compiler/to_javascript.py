@@ -35,6 +35,10 @@ RESERVED = frozenset(
     """.split()  # noqa: SIM905
 )
 
+# How deep forms can nest. Reading and writing a form both recurse, so without
+# a limit a long enough text would run Python out of stack.
+MAX_DEPTH = 100
+
 # A token is a parenthesis or a run of anything that is not a parenthesis
 # or whitespace, so "(hit :agent salma)" splits the same with or without
 # spaces next to the parentheses.
@@ -66,14 +70,16 @@ def read(lisp: str) -> Form:
     tokens = tokenize(lisp)
     if not tokens or tokens[0] != "(":
         raise ValueError(f"not a form: {lisp!r}")
-    form, end = _read_form(tokens, 0)
+    form, end = _read_form(tokens, 0, 1)
     if end != len(tokens):
         raise ValueError(f"unexpected {tokens[end]!r} after the form")
     return form
 
 
-def _read_form(tokens: list[str], i: int) -> tuple[Form, int]:
+def _read_form(tokens: list[str], i: int, depth: int) -> tuple[Form, int]:
     """Read the form whose "(" is tokens[i]; return it and the index after its ")"."""
+    if depth > MAX_DEPTH:
+        raise ValueError(f"forms nest more than {MAX_DEPTH} deep")
     i += 1
     if _at(tokens, i) == ")":
         raise ValueError("empty form")
@@ -93,7 +99,7 @@ def _read_form(tokens: list[str], i: int) -> tuple[Form, int]:
         if _at(tokens, i) == ")":
             raise ValueError(f"keyword :{label} without a value")
         if tokens[i] == "(":
-            args[label], i = _read_form(tokens, i)
+            args[label], i = _read_form(tokens, i, depth + 1)
         else:
             args[label] = _word(tokens, i)
             i += 1

@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from radix.compiler import compile_sentence, to_lisp
+from radix.compiler.to_javascript import MAX_DEPTH
 
 
 @pytest.mark.parametrize(
@@ -57,3 +58,11 @@ def test_reported_sentence_compiles_to_nested_calls():
 def test_bad_reports_do_not_compile(sentence, error):
     with pytest.raises(ValueError, match=error):
         to_lisp(sentence)
+
+
+def test_reports_nest_as_deep_as_stage_2_reads():
+    said = "قال موسى "
+    deepest = said * (MAX_DEPTH - 1) + "ضرب عيسى سلمى"
+    assert compile_sentence(deepest).count("say(") == MAX_DEPTH - 1
+    with pytest.raises(ValueError, match="nest more than 99 deep"):
+        to_lisp(said + deepest)
