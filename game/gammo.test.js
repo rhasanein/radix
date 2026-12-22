@@ -68,6 +68,12 @@ test("shapes outside the six are refused", () => {
   assert.throws(() => shapes("///"), /not one of the six shapes/);
 });
 
+test("anything but beats is refused, not skipped over", () => {
+  for (const bad of ["//oBAD", "BAD//o", "/x/o", "// o", "//o\n", ""]) {
+    assert.throws(() => shapes(bad), /beats are written with \/ and o/, JSON.stringify(bad));
+  }
+});
+
 test("every word in the lexicon is made of the six shapes", () => {
   for (const word of Object.keys(WORDS)) {
     assert.ok(shapes(scan(word)).length > 0, word);

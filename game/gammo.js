@@ -43,6 +43,7 @@ function scan(word) {
 // "//o/o" -> ["//o", "/o"]. Each still letter closes a shape; a moving
 // letter left at the end joins the cord before it into a split peg (/o/).
 function shapes(beats) {
+  if (!/^[/o]+$/.test(beats)) throw new Error(`"${beats}": beats are written with / and o`);
   if (beats.startsWith("o")) throw new Error(`${beats}: a word starts on a moving letter`);
   if (beats.includes("oo")) throw new Error(`${beats}: two still letters touch`);
   const parts = beats.match(/\/*o|\/+$/g) ?? [];
