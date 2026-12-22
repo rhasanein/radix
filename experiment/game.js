@@ -1,18 +1,29 @@
 // Each outline is two numbers: [lobes, depth]
 const SHAPES = { wavy: [5, 10], spiky: [8, 22] };
 const TEXTURES = ["stripes", "dots"];
-const API_URL = "http://localhost:8000/results";
 
+// One id per session, made once: sending it again can't store it twice.
+const session = crypto.randomUUID();
+
+// Send the results and tell the participant how it went.
 async function sendResults() {
+  const status = document.getElementById("status");
+  const retry = document.getElementById("retry");
+  retry.classList.add("hidden");
+
+  const api = apiFor(location.hostname);
+  if (!api) {
+    status.textContent = "this page doesn't send your answers anywhere. download them to keep them.";
+    return;
+  }
+  status.textContent = "saving your answers…";
   try {
-    const response = await fetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(results),
-    });
-    console.log("saved", await response.json());
+    await save(api, { id: session, rows: results });
+    status.textContent = "your answers are saved.";
   } catch (error) {
-    console.log("could not save; the csv download still works", error);
+    console.error("could not save:", error);
+    status.textContent = "your answers could not be saved. try again, or download them instead.";
+    retry.classList.remove("hidden");
   }
 }
 
@@ -126,4 +137,5 @@ document.getElementById("begin").onclick = () => {
   showTrial();
 };
 
+document.getElementById("retry").onclick = sendResults;
 document.getElementById("download").onclick = downloadCSV;
