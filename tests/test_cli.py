@@ -164,3 +164,76 @@ def test_a_learner_that_fails_costs_nothing_that_came_before(tmp_path, monkeypat
         main(["chain", "--start", "fusional", "--out", str(out)])
     saved = [json.loads(line) for line in out.read_text().splitlines()]
     assert [record["generation"] for record in saved] == [0, 1, 2]
+
+
+def chain_to(out, *more):
+    return main(["chain", "--generations", "4", "--out", str(out), *more])
+
+
+@pytest.mark.parametrize("calls", [0, 2, 6])
+def test_a_resumed_run_ends_up_the_same_as_an_unbroken_one(
+    tmp_path, monkeypatch, capsys, calls
+):
+    whole, broken = tmp_path / "whole.jsonl", tmp_path / "broken.jsonl"
+    assert chain_to(whole) == 0
+    unbroken_table = capsys.readouterr().out
+    with monkeypatch.context() as patch:
+        patch.setattr("radix.__main__.ExemplarLearner", lambda: FailsAfter(calls))
+        with pytest.raises(RuntimeError):
+            chain_to(broken)
+    assert "--resume" in capsys.readouterr().err
+    # as if it had also been killed in the middle of writing a line
+    with broken.open("a") as f:
+        f.write('{"learner": "exem')
+    assert chain_to(broken, "--resume") == 0
+    assert broken.read_bytes() == whole.read_bytes()
+    assert capsys.readouterr().out == unbroken_table
+
+
+def test_a_finished_run_can_be_made_longer(tmp_path):
+    short, long = tmp_path / "short.jsonl", tmp_path / "long.jsonl"
+    main(["chain", "--start", "fusional", "--generations", "2", "--out", str(short)])
+    argv = ["chain", "--start", "fusional", "--generations", "5", "--out"]
+    assert main([*argv, str(short), "--resume"]) == 0
+    assert main([*argv, str(long)]) == 0
+    assert short.read_bytes() == long.read_bytes()
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (["--bottleneck", "12"], "made with bottleneck 24, not 12"),
+        (["--seed", "7"], "made with seed 0, not 7"),
+        (["--learner", "claude", "--model", "claude-haiku-5-5"], "learner exemplar"),
+    ],
+)
+def test_resuming_with_other_settings_is_refused(tmp_path, capsys, argv, message):
+    out = tmp_path / "chains.jsonl"
+    chain_to(out)
+    before = out.read_bytes()
+    assert chain_to(out, "--resume", *argv) == 1
+    assert message in capsys.readouterr().err
+    assert out.read_bytes() == before
+
+
+def test_resuming_needs_a_run(tmp_path, capsys):
+    assert main(["chain", "--resume"]) == 1
+    assert "--resume needs --out" in capsys.readouterr().err
+    notes = tmp_path / "notes.txt"
+    notes.write_text("not a run")
+    assert chain_to(notes, "--resume") == 1
+    assert notes.read_text() == "not a run"
+
+
+def test_the_estimate_counts_only_the_calls_left(tmp_path, capsys):
+    out = tmp_path / "chains.jsonl"
+    claude = ["--learner", "claude", "--model", "claude-haiku-5-5", "--estimate"]
+    main(["chain", *claude])
+    assert capsys.readouterr().err.startswith("30 calls")
+    main(["chain", "--generations", "4", "--out", str(out)])
+    records = [json.loads(line) for line in out.read_text().splitlines()]
+    settings = {"learner": "claude", "model": "claude-haiku-5-5", "effort": "medium"}
+    out.write_text("".join(json.dumps({**r, **settings}) + "\n" for r in records))
+    capsys.readouterr()
+    main(["chain", *claude, "--out", str(out), "--resume"])
+    assert capsys.readouterr().err.startswith("18 calls")

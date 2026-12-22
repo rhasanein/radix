@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from random import Random
 from typing import Protocol
@@ -26,7 +26,12 @@ class Generation:
 
 
 def pass_down(
-    start: Words, learner: Learner, generations: int, bottleneck: int, seed: int
+    start: Words,
+    learner: Learner,
+    generations: int,
+    bottleneck: int,
+    seed: int,
+    done: Sequence[Generation] = (),
 ) -> Iterator[Generation]:
     """Pass `start` down `generations` learners, yielding each as it exists.
 
@@ -35,15 +40,28 @@ def pass_down(
     and that rebuilding is what the chain is for. Generations come out one at
     a time, so a caller can save each before the next learner is asked, and a
     learner that fails costs nothing that came before it.
+
+    `done` is what an earlier run of the same chain already finished. Those
+    generations are not asked for or yielded again, but their draws are made
+    again, so the seed deals the rest of the chain the same words it would
+    have dealt without the interruption.
     """
     meanings = list(start)
     if not 0 < bottleneck <= len(meanings):
         raise ValueError(f"bottleneck must be 1 to {len(meanings)}, got {bottleneck}")
     rng = Random(seed)
     current = Generation(0, {}, dict(start))
-    yield current
+    if not done:
+        yield current
+    elif done[0] != current:
+        raise ValueError("the saved chain starts from a different language")
     for number in range(1, generations + 1):
         seen = {m: current.words[m] for m in rng.sample(meanings, bottleneck)}
+        if number < len(done):
+            current = done[number]
+            if current.seen != seen:
+                raise ValueError(f"saved generation {number} was taught other words")
+            continue
         words = learner.learn(seen, meanings)
         missing = [m for m in meanings if m not in words]
         if missing:

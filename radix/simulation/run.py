@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any
 
 from radix.morphology.generator import generate_languages
 from radix.morphology.languages import AGGLUTINATIVE, FUSIONAL, INTERMEDIATE
-from radix.simulation.chain import Learner, pass_down
+from radix.simulation.chain import Generation, Learner, pass_down
 from radix.simulation.meanings import all_meanings, speak
 from radix.simulation.metrics import measure
 
@@ -30,6 +30,10 @@ def check_settings(chains: int, generations: int, bottleneck: int) -> None:
         raise ValueError(f"bottleneck must be 1 to {words}, got {bottleneck}")
 
 
+# The finished generations of each chain, by start and chain number.
+Done = Mapping[tuple[str, int], list[Generation]]
+
+
 def run_chains(
     starts: list[str],
     learner: Learner,
@@ -38,6 +42,7 @@ def run_chains(
     bottleneck: int,
     seed: int,
     progress: Callable[[str], None] | None = None,
+    done: Done | None = None,
 ) -> Iterator[dict[str, Any]]:
     """Every generation of every chain, as a flat record.
 
@@ -45,14 +50,19 @@ def run_chains(
     a chain share their stems and the random choices of who is taught what.
     They never share a suffix. Each record comes out as soon as its learner
     has answered, so a run that stops halfway keeps every generation it
-    finished; `progress` gets a line for each.
+    finished; `progress` gets a line for each. Generations in `done`, read
+    back by `finished`, are skipped.
     """
+    done = done or {}
     for i in range(chains):
         languages = generate_languages(seed + i, {s: STARTS[s] for s in starts})
         for start in starts:
             words = speak(languages[start], seed + i)
-            before = None
-            for g in pass_down(words, learner, generations, bottleneck, seed + i):
+            saved = done.get((start, i), [])
+            before = saved[-1] if saved else None
+            for g in pass_down(
+                words, learner, generations, bottleneck, seed + i, saved
+            ):
                 if progress and g.number:
                     progress(
                         f"{start} chain {i}: generation {g.number} of {generations}"
@@ -66,6 +76,36 @@ def run_chains(
                     "words": {m.describe(): w for m, w in g.words.items()},
                 }
                 before = g
+
+
+def read_records(path: str) -> tuple[list[dict[str, Any]], int]:
+    """The records in a saved run, and how many bytes their lines take up.
+
+    A run killed while writing can leave half a line at the end. It is not a
+    record, and the byte count says where to cut the file before adding more.
+    """
+    with open(path, "rb") as f:
+        data = f.read()
+    size = data.rfind(b"\n") + 1
+    return [json.loads(text) for text in data[:size].splitlines()], size
+
+
+def finished(records: Iterable[dict[str, Any]]) -> Done:
+    """Turn saved records back into the generations they were made from."""
+    meanings = {m.describe(): m for m in all_meanings()}
+    done: dict[tuple[str, int], list[Generation]] = {}
+    for r in records:
+        chain = done.setdefault((r["start"], r["chain"]), [])
+        if r["generation"] != len(chain):
+            raise ValueError(
+                f"{r['start']} chain {r['chain']} has generation {r['generation']}"
+                f" where {len(chain)} should be"
+            )
+        # only the meanings are saved; the words are the previous generation's
+        seen = {meanings[m]: chain[-1].words[meanings[m]] for m in r["seen"]}
+        words = {meanings[m]: word for m, word in r["words"].items()}
+        chain.append(Generation(r["generation"], seen, words))
+    return done
 
 
 def table(records: list[dict[str, Any]]) -> str:

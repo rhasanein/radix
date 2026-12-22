@@ -20,7 +20,15 @@ from radix.compiler import to_javascript, to_lisp
 from radix.compiler.run import run_sentence
 from radix.simulation.claude import ClaudeLearner, estimate
 from radix.simulation.learners import ExemplarLearner
-from radix.simulation.run import STARTS, check_settings, line, run_chains, table
+from radix.simulation.run import (
+    STARTS,
+    check_settings,
+    finished,
+    line,
+    read_records,
+    run_chains,
+    table,
+)
 from radix.syntax import RANKING, parse
 from radix.syntax.models import Parse
 
@@ -59,47 +67,87 @@ def chain(args: argparse.Namespace) -> int:
     a run that was paid for.
     """
     check_settings(args.chains, args.generations, args.bottleneck)
-    if args.out and os.path.exists(args.out):
-        raise ValueError(f"{args.out} already exists; give --out a new name")
-    starts = args.start or list(STARTS)
-    if args.learner == "exemplar":
-        learner = ExemplarLearner()
-    else:
-        if not args.model:
-            raise ValueError("--learner claude needs --model")
-        calls = len(starts) * args.chains * args.generations
-        cost = estimate(args.model, calls)
-        print(f"{calls} calls to {args.model}, about ${cost:.2f}", file=sys.stderr)
-        if args.estimate:
-            return 0
-        learner = ClaudeLearner(args.model, args.effort)
+    starts = list(dict.fromkeys(args.start or STARTS))
     about = {
         "learner": args.learner,
         "model": args.model,
         "effort": args.effort if args.learner == "claude" else None,
         "bottleneck": args.bottleneck,
     }
-    records = []
+    records, size = _saved(args, about)
+    done = finished(records)
+
+    if args.learner == "exemplar":
+        learner = ExemplarLearner()
+    else:
+        if not args.model:
+            raise ValueError("--learner claude needs --model")
+        chains = [done.get((s, i), []) for s in starts for i in range(args.chains)]
+        # generation zero is made here, not asked for
+        calls = sum(max(args.generations + 1 - (len(c) or 1), 0) for c in chains)
+        cost = estimate(args.model, calls)
+        print(f"{calls} calls to {args.model}, about ${cost:.2f}", file=sys.stderr)
+        if args.estimate:
+            return 0
+        learner = ClaudeLearner(args.model, args.effort)
+
+    if args.resume:
+        os.truncate(args.out, size)
     # without --out the lines go nowhere, but are written the same way
     with open(args.out or os.devnull, "a", encoding="utf-8") as out:
-        for record in run_chains(
-            starts,
-            learner,
-            args.chains,
-            args.generations,
-            args.bottleneck,
-            args.seed,
-            progress=lambda text: print(text, file=sys.stderr, flush=True),
-        ):
-            # every line says how it was made, so runs can be pooled later
-            record = {**about, **record}
-            records.append(record)
-            out.write(line(record))
-            out.flush()
+        try:
+            for record in run_chains(
+                starts,
+                learner,
+                args.chains,
+                args.generations,
+                args.bottleneck,
+                args.seed,
+                progress=lambda text: print(text, file=sys.stderr, flush=True),
+                done=done,
+            ):
+                # every line says how it was made, so runs can be pooled later
+                record = {**about, **record}
+                records.append(record)
+                out.write(line(record))
+                out.flush()
+        except BaseException:  # Ctrl-C included
+            if args.out:
+                print(
+                    f"stopped; what finished is in {args.out}, and the same command"
+                    " with --resume goes on from there",
+                    file=sys.stderr,
+                )
+            raise
+        finally:
+            if isinstance(learner, ClaudeLearner):
+                print(f"spent ${learner.cost:.2f}", file=sys.stderr)
     print(table(records))
-    if isinstance(learner, ClaudeLearner):
-        print(f"spent ${learner.cost:.2f}", file=sys.stderr)
     return 0
+
+
+def _saved(args: argparse.Namespace, about: dict) -> tuple[list[dict], int]:
+    """The records --resume goes on from, and the bytes they take up in --out."""
+    if not args.resume:
+        if args.out and os.path.exists(args.out):
+            raise ValueError(
+                f"{args.out} already exists; give --out a new name, or add"
+                " --resume to finish that run"
+            )
+        return [], 0
+    if not args.out:
+        raise ValueError("--resume needs --out, the file to go on from")
+    records, size = read_records(args.out)
+    if not records:
+        raise ValueError(f"{args.out} has no saved generation to go on from")
+    for record in records:
+        wanted = {**about, "seed": args.seed + record["chain"]}
+        for name, value in wanted.items():
+            if name not in record or record[name] != value:
+                raise ValueError(
+                    f"{args.out} was made with {name} {record.get(name)}, not {value}"
+                )
+    return records, size
 
 
 def explain(result: Parse) -> str:
@@ -161,6 +209,9 @@ def _arguments() -> argparse.ArgumentParser:
     i.add_argument("--bottleneck", type=int, default=24, help="words taught, of 48")
     i.add_argument("--seed", type=int, default=0)
     i.add_argument("--out", help="save every generation as JSON lines")
+    i.add_argument(
+        "--resume", action="store_true", help="go on with the run saved in --out"
+    )
     i.add_argument("--estimate", action="store_true", help="print the cost and stop")
     return parser
 
