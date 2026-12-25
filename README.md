@@ -11,7 +11,7 @@ a research toolkit investigating the relationships among language, cognition, an
 - `radix/simulation/`: iterated learning, where a language is passed down a chain of learners (claude, or a free baseline)
 - `radix/lab/`: asks an ai model who did what in a sentence, and marks it with the compiler. one of its two commands is an agent that picks the sentences itself
 - `try/`: a page that runs the compiler in your browser, with a switch for each clue. it collects nothing
-- `game/`: gammo, an ink-comic game you read by decoding a language built on al-khalil's moving and still letters. it's a story, not an experiment, and collects nothing
+- `game/`: gammo, an ink-comic game you read by decoding a language built on al-khalil's moving and still letters. languages and puzzles are files, so [you can add your own](game/README.md#try-another-language) without changing the game. it sends nothing
 
 two of these are studies, and they are separate. the 195w pilot asked six people about shapes, to see whether arabic's root-and-pattern words go with attention to inner texture. iterated learning passes invented languages, agglutinative to fusional, between claude agents. neither one's results say anything about the other's question.
 
