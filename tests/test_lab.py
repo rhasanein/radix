@@ -102,6 +102,11 @@ def test_the_question_gives_away_neither_the_order_nor_the_clue():
     assert "agreement" not in asked
 
 
+def test_the_question_says_the_nouns_are_two_and_not_one_full_name():
+    asked = question("ضربت موسى سلمى", ["musa", "salma"])
+    assert "about musa and salma, and one of them did something to the other" in asked
+
+
 def test_a_model_can_only_answer_with_the_nouns_or_unclear():
     client = FakeClient(says("salma", "musa"))
     notebook = Notebook(ClaudeReader("claude-haiku-5-5", client=client))

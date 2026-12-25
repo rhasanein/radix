@@ -94,14 +94,22 @@ class ClaudeReader:
 
 
 def question(sentence: str, nouns: list[str]) -> str:
-    """What the model is asked. The choices are in alphabetical order, so
-    their order says nothing about the sentence."""
-    choices = ", ".join(sorted(nouns))
+    """What the model is asked.
+
+    It is told that the two nouns are two, and that one acted on the other.
+    The compiler takes that for granted, but Arabic doesn't: without vowels
+    ضربت موسى سلمى can also be "I hit Musa Salma", one person's full name, and
+    a model that read it that way would be marked wrong for a fair answer.
+
+    The nouns are in alphabetical order, so their order says nothing about
+    the sentence.
+    """
+    one, other = sorted(nouns)
     return (
         f"{sentence}\n\n"
-        "In this sentence, who or what did the action, and who or what was it "
-        f"done to? The choices are {choices}. Answer {UNCLEAR} for both if the "
-        "sentence doesn't settle it."
+        f"This sentence is about {one} and {other}, and one of them did something "
+        "to the other. Who or what did it, and who or what was it done to? Answer "
+        f"{UNCLEAR} for both if the sentence doesn't settle it."
     )
 
 
