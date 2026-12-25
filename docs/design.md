@@ -51,11 +51,23 @@ Stage 2 refuses anything it cannot write as valid JavaScript, with a `ValueError
 
 Rejected: positional arguments, `hit(salma, musa)`. That ties the meaning to the position again, which is the English habit the Arabic does without. With one object argument the roles keep their names, and `hit({patient: musa, agent: salma})` means the same thing.
 
+## The game
+
+A language and an experiment are data, and the code that plays them knows neither. An experiment names words (`write.past`) and a language spells them, so either can be changed alone. `load` checks both files before anything is drawn and lists every problem at once, because the people writing them are not the people who wrote the game.
+
+The page is one component, `Game`, with a thin route around it that reads the address. Nothing under `src/lib` imports from SvelteKit, so the component works in a site on another version of it. That is the way into Fuiz, whose website is SvelteKit too.
+
+Rejected: a server that hands out the experiments. The files are built into the page, so it plays from any static host, and a host that takes it in has nothing to run.
+
+Rejected: sending answers as they are given. A player sees all of them first and then chooses to send them, and a study needs that choice.
+
 ## Results server
 
 `api/main.py` stores the experiment's sessions in SQLite. The page and the server share one contract: an id made by the page, and one row per trial. The server checks each row, then the rows together, because four valid rows can still not be a session.
 
 The id makes saving safe to repeat. A page that got no answer can't know whether its results arrived, so it has to be able to send them again. A unique index on (session, trial) refuses the second copy, and the server answers as it did the first time. The same id with different answers is a 409.
+
+Games from `game/` go to their own tables through `/games`, in the same way. The endpoint is off unless the host sets `RADIX_SAVE_GAMES`, because this server is redeployed from `main` and collecting from people needs an approval first, not a merge.
 
 Rejected: checking for the id before inserting. Two copies arriving together would both find nothing and both insert; the index can't be raced.
 
