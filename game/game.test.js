@@ -5,6 +5,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -173,4 +174,15 @@ test("the story starts at the castle, in gammo, and ends at Bob's planet", async
   assert.equal(stops[3].puzzle.answer, "hazan daarim");
   for (const strip of [...stops.map((stop) => stop.strip), ending]) assert.equal(strip.length, 3);
   for (const { puzzle } of stops) assert.ok(puzzle.hint);
+});
+
+test("check.js passes the files that are here, and fails one that can't be played", () => {
+  const run = (...args) => spawnSync(process.execPath, [path.join(__dirname, "check.js"), ...args], { encoding: "utf8" });
+  const all = run();
+  assert.equal(all.status, 0, all.stdout);
+  assert.match(all.stdout, /ok {2}languages\/vel.json/);
+  const wrong = run("gammo", "gammo");
+  assert.equal(wrong.status, 1);
+  assert.match(wrong.stdout, /stop 2 \(kelo\): gammo has no word "speak.past"/);
+  assert.match(run("nothere").stdout, /there is no experiments\/nothere.json/);
 });
