@@ -1,0 +1,22 @@
+{
+  "name": "radix-lisp",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "check": "tsc",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "escodegen": "^2.1.0",
+    "peggy": "^5.1.1"
+  },
+  "devDependencies": {
+    "@types/escodegen": "^0.0.10",
+    "@types/estree": "^1.0.11",
+    "@types/node": "^24.19.5",
+    "typescript": "^7.1.2"
+  }
+}

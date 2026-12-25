@@ -12,3 +12,6 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+
+# installed javascript packages
+node_modules/
