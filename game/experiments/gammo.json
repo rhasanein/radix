@@ -1,0 +1,123 @@
+{
+  "title": "gammo",
+  "title_in_arabic": "غمّو",
+  "intro": "a comic you read by decoding it. it starts in a castle two children built out of cushions, where they speak gammo.",
+  "footer": "radix · gammo is built on al-khalil's moving and still letters. the relays past the castle still speak vel, a stand-in for now.",
+  "language": "vel",
+  "questions": { "write": "how would the relay say “{}”?" },
+  "stops": [
+    {
+      "name": "castle",
+      "heading": "the door of the castle",
+      "language": "gammo",
+      "strip": [
+        {
+          "scene": "castle",
+          "caption": "the living room, a long time ago. two children built a castle out of every cushion in the house."
+        },
+        {
+          "scene": "inside",
+          "caption": "inside, time stopped at one moment. they speak gammo, and gammo only has the past.",
+          "speech": "{sister}! {brother}!"
+        },
+        { "scene": "sign", "caption": "a sign on the door. you only get in if you can read it." }
+      ],
+      "clues": ["sister", "brother", "daughter"],
+      "read": "son",
+      "others": ["brother", "daughter", "baba"],
+      "hint": "{sister} became {daughter}, one beat heavier. what did that do to 'sister'?"
+    },
+    {
+      "name": "kelo",
+      "heading": "relay · kelo",
+      "strip": [
+        { "scene": "sky", "caption": "kelo, day 212. bob's ship went down somewhere past the relay chain." },
+        {
+          "scene": "alice",
+          "caption": "tonight the relay woke up. it won't pass a message on until i answer it, and it only speaks vel."
+        },
+        {
+          "scene": "radio",
+          "speech": "{speak.past} {speak.doer}",
+          "caption": "bob is on the other end. he sent a crib sheet."
+        }
+      ],
+      "clues": ["speak.past", "speak.doer", "travel.past"],
+      "read": "travel.doer",
+      "others": ["travel.tool", "travel.result", "travel.past"],
+      "hint": "{speak.past} and {speak.doer} share k, l and v. what did the long aa and the i do to 'spoke'?"
+    },
+    {
+      "name": "tesk",
+      "heading": "relay · tesk",
+      "strip": [
+        { "scene": "sky", "caption": "the message jumped one planet: tesk, a relay on a rock with no air." },
+        {
+          "scene": "radio",
+          "speech": "{speak.tool}",
+          "caption": "a new shape. mi, then the root squeezed together."
+        },
+        {
+          "scene": "think",
+          "caption": "bob's notes say {speak.tool} is the thing in my hands. the thing you speak with."
+        }
+      ],
+      "clues": ["speak.past", "speak.tool", "travel.past"],
+      "write": "travel.tool",
+      "others": ["travel.doer", "travel.result", "travel.mutual"],
+      "hint": "{speak.tool} is k-l-v poured into mi…a…: the thing you do it with. what do you travel with?"
+    },
+    {
+      "name": "ondo",
+      "heading": "relay · ondo",
+      "strip": [
+        { "scene": "sky", "caption": "ondo doesn't ask for words. it asks for sentences." },
+        {
+          "scene": "radio",
+          "speech": "{speak.past} {befriend.doer}",
+          "caption": "{speak.past} {befriend.doer}: the friend spoke."
+        },
+        {
+          "scene": "think",
+          "caption": "the verb comes first. if vel works like arabic, the one who did it follows."
+        }
+      ],
+      "clues": [
+        { "say": ["speak.past", "befriend.doer"], "means": "the friend spoke" },
+        { "say": ["shine.past", "shine.doer"], "means": "the star shone" }
+      ],
+      "write": { "say": ["wait.past", "travel.doer"], "means": "the traveler waited" },
+      "others": [
+        ["travel.doer", "wait.past"],
+        ["wait.past", "travel.past"],
+        ["wait.doer", "travel.doer"]
+      ],
+      "hint": "first the verb, waited, then who did it, the traveler."
+    },
+    {
+      "name": "vael",
+      "heading": "relay · vael",
+      "strip": [
+        { "scene": "bob", "caption": "vael, the last relay. bob is one jump away." },
+        {
+          "scene": "radio",
+          "speech": "{speak.mutual}?",
+          "caption": "ta…aa…a. something done to each other?"
+        },
+        {
+          "scene": "think",
+          "caption": "if {speak.mutual} is 'spoke to each other', then bob is asking me something."
+        }
+      ],
+      "clues": ["speak.past", "speak.mutual", "travel.past"],
+      "read": "travel.mutual",
+      "others": ["travel.past", "travel.doer", "travel.tool"],
+      "hint": "ta…aa…a turned 'spoke' into 'spoke to each other'. do the same to 'traveled'."
+    }
+  ],
+  "ending": [
+    { "scene": "sky-linked", "caption": "the last relay passed it on. every planet between us said yes." },
+    { "scene": "meet", "caption": "two weeks later, on vael." },
+    { "scene": "meet-close", "speech": "{speak.mutual}", "caption": "bob had been practicing." }
+  ]
+}

@@ -1,74 +1,97 @@
-// The language the relays speak. A placeholder until the real one is in.
+// Reads a language file from languages/. This code knows no language: what a
+// word looks like and what it means is all in the file.
 //
-// Every word is a root poured into a pattern, the way Arabic builds words:
-// the root is three consonants that carry the meaning (k-l-v, "speak"), and
-// the pattern says where the vowels go and what kind of word it is
-// ("1aa2i3" is the one who does it: kaaliv, "speaker"). Digits 1, 2 and 3 in
-// a pattern are the slots for the root's three consonants.
+// A file can list its words, meaning first: "words": { "house": "bayt" }.
+// Or it can give the rule that builds them. A pattern is a word with slots,
+// a root is the letters that fill them, and "forms" says what each filled
+// pattern means:
+//
+//     "patterns": { "past": "1a2a3a", "place": "ma12a3" },
+//     "roots": { "write": { "letters": "ktb", "forms": { "past": "wrote", "place": "desk" } } }
+//
+// makes the words write.past (kataba, "wrote") and write.place (maktab,
+// "desk"). Endings are patterns too: "123-mi" is a stem and a suffix.
 
-const PATTERNS = {
-  past: { shape: "1a2a3", means: "did it" },
-  doer: { shape: "1aa2i3", means: "the one who does it" },
-  tool: { shape: "mi12a3", means: "the thing you do it with" },
-  result: { shape: "1u2uu3", means: "what doing it leaves behind" },
-  mutual: { shape: "ta1aa2a3", means: "did it to each other" },
-};
+const { MARKS: knownMarks } = typeof module !== "undefined" ? require("./marks.js") : { MARKS };
 
-// Each root lists the English for the patterns it takes. A root does not
-// take every pattern, just as كتب gives مكتب but جلس gives no مجلوس.
-const ROOTS = {
-  klv: {
-    past: "spoke",
-    doer: "speaker",
-    tool: "radio",
-    result: "message",
-    mutual: "spoke to each other",
-  },
-  drm: {
-    past: "traveled",
-    doer: "traveler",
-    tool: "ship",
-    result: "journey",
-    mutual: "traveled toward each other",
-  },
-  svl: { past: "befriended", doer: "friend", mutual: "became friends" },
-  nmr: { past: "shone", doer: "star", tool: "lamp" },
-  hzn: { past: "waited", doer: "the one who waits", result: "the wait" },
-};
+const isText = (value) => typeof value === "string" && value.trim() !== "";
+const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 
-// The word for a root in a pattern: word("klv", "doer") is "kaaliv".
-function word(root, pattern) {
-  if (!(root in ROOTS)) throw new Error(`unknown root: ${root}`);
-  if (!(pattern in PATTERNS)) throw new Error(`unknown pattern: ${pattern}`);
-  if (!(pattern in ROOTS[root])) throw new Error(`${root} has no ${pattern} form`);
-  return PATTERNS[pattern].shape.replace(/[123]/g, (slot) => root[slot - 1]);
+// A misspelled field would otherwise be ignored without a word.
+function unknownFields(object, known) {
+  return Object.keys(object)
+    .filter((field) => !known.includes(field))
+    .map((field) => `"${field}" is not a field here. the fields are ${known.join(", ")}`);
 }
 
-// What a word means in English: meaning("klv", "doer") is "speaker".
-function meaning(root, pattern) {
-  word(root, pattern); // same checks
-  return ROOTS[root][pattern];
+// pour("ktb", "1aa2i3") is "kaatib": each digit is a slot for one letter.
+function pour(letters, pattern) {
+  return pattern.replace(/[1-9]/g, (slot) => [...letters][slot - 1]);
 }
 
-// Pull a word apart again: analyze("kaaliv") is { root: "klv", pattern: "doer" }.
-// Returns null for a word the language cannot make.
-function analyze(text) {
-  for (const [pattern, { shape }] of Object.entries(PATTERNS)) {
-    if (shape.length !== text.length) continue;
-    const slots = [];
-    const fits = [...shape].every((ch, i) => {
-      if ("123".includes(ch)) {
-        slots[ch - 1] = text[i];
-        return true;
-      }
-      return ch === text[i];
-    });
-    const root = slots.join("");
-    if (fits && root in ROOTS && pattern in ROOTS[root]) return { root, pattern };
+// Every word of a language, by the name experiments use for it:
+// "write.past" -> { say: "kataba", means: "wrote" }.
+function wordsOf({ words = {}, patterns = {}, roots = {} }) {
+  const all = new Map();
+  for (const [means, say] of Object.entries(words)) all.set(means, { say, means });
+  for (const [root, { letters, forms }] of Object.entries(roots)) {
+    for (const [pattern, means] of Object.entries(forms)) {
+      all.set(`${root}.${pattern}`, { say: pour(letters, patterns[pattern]), means });
+    }
   }
-  return null;
+  return all;
+}
+
+// Everything wrong with a language file, for the person who wrote it.
+function languageProblems(language) {
+  if (!isObject(language)) return ["a language is one { } object"];
+  const problems = unknownFields(language, ["about", "marks", "words", "patterns", "roots"]);
+  const { words = {}, patterns = {}, roots = {} } = language;
+  for (const [field, value] of Object.entries({ words, patterns, roots })) {
+    if (!isObject(value)) return [...problems, `"${field}" should be a { } object`];
+  }
+  for (const [means, say] of Object.entries(words)) {
+    if (!isText(say)) problems.push(`the word for "${means}" should be text`);
+  }
+  for (const [pattern, shape] of Object.entries(patterns)) {
+    if (!isText(shape)) problems.push(`pattern "${pattern}" should be text, like "1a2a3"`);
+  }
+  for (const [root, entry] of Object.entries(roots)) {
+    if (!isObject(entry) || !isText(entry.letters) || !isObject(entry.forms)) {
+      problems.push(`root "${root}" needs "letters" and "forms"`);
+      continue;
+    }
+    const count = [...entry.letters].length;
+    for (const [pattern, means] of Object.entries(entry.forms)) {
+      if (!Object.hasOwn(patterns, pattern)) {
+        problems.push(`root "${root}" uses pattern "${pattern}", which is not in "patterns"`);
+      } else if (isText(patterns[pattern]) && Math.max(0, ...(patterns[pattern].match(/[1-9]/g) ?? [])) > count) {
+        problems.push(`pattern "${pattern}" (${patterns[pattern]}) has more slots than "${root}" has letters (${entry.letters})`);
+      }
+      if (!isText(means)) problems.push(`${root}.${pattern} needs a meaning`);
+      if (Object.hasOwn(words, `${root}.${pattern}`)) problems.push(`${root}.${pattern} is in "words" and in "roots"`);
+    }
+  }
+  if (problems.length) return problems;
+
+  const all = wordsOf(language);
+  if (all.size === 0) problems.push('it has no words: give it "words", or "patterns" and "roots"');
+  if ("marks" in language) {
+    if (!Object.hasOwn(knownMarks, language.marks)) {
+      problems.push(`"marks" can be ${Object.keys(knownMarks).join(", ")}, not "${language.marks}"`);
+    } else {
+      for (const { say } of all.values()) {
+        try {
+          say.split(" ").forEach(knownMarks[language.marks]);
+        } catch (error) {
+          problems.push(error.message);
+        }
+      }
+    }
+  }
+  return problems;
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { PATTERNS, ROOTS, word, meaning, analyze };
+  module.exports = { isText, isObject, unknownFields, pour, wordsOf, languageProblems };
 }

@@ -4,6 +4,8 @@
 // (it carries nothing: o). A long vowel is a moving letter plus a still one,
 // so in "qahii" the h moves and the second i is held: qa-hi-i, //o.
 // Words are built from al-Khalil's six shapes and nothing else.
+//
+// These are only the rules of its sound. The words are in languages/gammo.json.
 
 const CONSONANTS = "bjdhwztklmnsfq"; // abjad order, as the children kept it
 const VOWELS = "aiu";
@@ -60,19 +62,6 @@ function weight(word) {
   return scan(word).length;
 }
 
-// The words so far, with what they mean. The kin words are Raghad's own:
-// one consonant names the person and -ah makes it kin.
-const WORDS = {
-  mah: "mama",
-  bah: "baba",
-  qah: "sister",
-  sah: "brother",
-  qahii: "daughter",
-  sahii: "son",
-  nam: "slept, one night",
-  nawam: "slept for years",
-};
-
 // Each word and the same word one step further from the moment: one
 // generation down, or further back in time.
 const HEAVIER = {
@@ -93,5 +82,5 @@ function maria(word) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { CONSONANTS, VOWELS, SHAPES, WORDS, HEAVIER, marks, scan, shapes, weight, heavier, maria };
+  module.exports = { CONSONANTS, VOWELS, SHAPES, HEAVIER, marks, scan, shapes, weight, heavier, maria };
 }

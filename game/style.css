@@ -100,20 +100,20 @@ header p, footer p {
   letter-spacing: 1px;
 }
 
-/* a gammo word, each letter with its moving (/) or still (o) mark under it */
-.weighed {
+/* a word with a mark under each letter, as gammo has: moving (/) or still (o) */
+.marked {
   display: inline-flex;
   gap: 1px;
 }
 
-.weighed .letter {
+.marked .letter {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
   line-height: 1.1;
 }
 
-.weighed i {
+.marked i {
   font-style: normal;
   font-size: 0.75em;
   color: #555;
@@ -195,6 +195,11 @@ button.right {
 
 .relay.done {
   background: #ddd;
+}
+
+.problems {
+  font-size: 20px;
+  line-height: 1.6;
 }
 
 footer {

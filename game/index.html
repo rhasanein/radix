@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>radix · gammo</title>
+  <title>radix</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=Baloo+Bhaijaan+2:wght@400;600&family=Lalezar&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
@@ -20,21 +20,23 @@
   </svg>
 
   <header>
-    <h1 class="extrude">gammo <span lang="ar">غمّو</span></h1>
-    <p>a comic you read by decoding it. it starts in a castle two children built out of cushions, where they speak gammo.</p>
+    <h1 class="extrude" id="title"></h1>
+    <p id="intro"></p>
   </header>
 
-  <main id="story"></main>
+  <!-- the experiment to play when the address doesn't name one -->
+  <main id="story" data-experiment="gammo"></main>
 
   <footer>
     <button id="restart">start over</button>
-    <p>radix · gammo is built on al-khalil's moving and still letters. the relays past the castle still speak vel, a stand-in for now.</p>
+    <p id="footer"></p>
   </footer>
 
   <script src="gammo.js"></script>
-  <script src="language.js"></script>
-  <script src="planets.js"></script>
+  <script src="marks.js"></script>
   <script src="scenes.js"></script>
+  <script src="language.js"></script>
+  <script src="experiment.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

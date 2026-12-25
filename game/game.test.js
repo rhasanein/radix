@@ -1,94 +1,176 @@
-// node --test game/
+// node --test game/*.test.js
 //
-// The game's contract: the language builds and unbuilds words the same
-// way, every puzzle can be solved, and the route reaches Bob.
+// The game's contract: it plays any language it is given a file for, says
+// what is wrong with a file it can't play, and knows no language itself.
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 
-const { PATTERNS, ROOTS, word, meaning, analyze } = require("./language.js");
-const { PLANETS, ENDING, chain, check, shuffled } = require("./planets.js");
+const { pour, wordsOf, languageProblems } = require("./language.js");
+const { load, chain, check, shuffled } = require("./experiment.js");
+
+const names = (folder) => fs.readdirSync(path.join(__dirname, folder)).map((file) => path.basename(file, ".json"));
+const open = async (folder, name) => JSON.parse(fs.readFileSync(path.join(__dirname, folder, `${name}.json`), "utf8"));
+
+// A made-up language and an experiment on it, for a test to break.
+const tiny = () => ({
+  patterns: { past: "1a2a3a", doer: "1aa2i3", ending: "123-mi" },
+  roots: { write: { letters: "ktb", forms: { past: "wrote", doer: "writer", ending: "writes" } } },
+  words: { house: "bayt" },
+});
+const puzzle = () => ({
+  title: "tiny",
+  language: "tiny",
+  stops: [{ name: "one", clues: ["write.past"], read: "write.doer", others: ["house", "write.ending"] }],
+});
+const from = (experiments, languages) => async (folder, name) =>
+  structuredClone(folder === "languages" ? languages[name] : experiments[name]);
+const play = (experiment, language = tiny()) => load(from({ it: experiment }, { tiny: language }), "it");
+
+async function problemsWith(change) {
+  const [experiment, language] = [puzzle(), tiny()];
+  change(experiment, language);
+  try {
+    await play(experiment, language);
+  } catch (error) {
+    return error.problems.join("\n");
+  }
+  return "";
+}
 
 test("a word is its root poured into a pattern", () => {
-  assert.equal(word("klv", "past"), "kalav");
-  assert.equal(word("klv", "doer"), "kaaliv");
-  assert.equal(word("klv", "tool"), "miklav");
-  assert.equal(word("drm", "mutual"), "tadaaram");
-  assert.equal(meaning("drm", "tool"), "ship");
+  assert.equal(pour("ktb", "1a2a3a"), "kataba");
+  assert.equal(pour("ktb", "ma12uu3"), "maktuub");
+  assert.equal(pour("dak", "123-mi"), "dak-mi", "a stem and an ending is a pattern too");
+  assert.equal(pour("كتب", "م12و3"), "مكتوب", "in any script");
 });
 
-test("a root only takes the patterns it lists", () => {
-  assert.throws(() => word("svl", "tool"), /svl has no tool form/);
-  assert.throws(() => word("xyz", "past"), /unknown root/);
-  assert.throws(() => word("klv", "plural"), /unknown pattern/);
+test("a language's words come from its list and from its roots", () => {
+  const words = wordsOf(tiny());
+  assert.deepEqual(words.get("house"), { say: "bayt", means: "house" });
+  assert.deepEqual(words.get("write.doer"), { say: "kaatib", means: "writer" });
+  assert.equal(words.size, 4);
 });
 
-test("every word the language makes can be pulled apart again", () => {
-  // Guards against two (root, pattern) pairs spelling the same word,
-  // which would make a puzzle answer ambiguous.
-  const seen = new Map();
-  for (const [root, forms] of Object.entries(ROOTS)) {
-    for (const pattern of Object.keys(forms)) {
-      const text = word(root, pattern);
-      assert.ok(!seen.has(text), `${text} is both ${seen.get(text)} and ${root}.${pattern}`);
-      seen.set(text, `${root}.${pattern}`);
-      assert.deepEqual(analyze(text), { root, pattern });
-    }
+test("a puzzle gets its spellings and meanings from the language", async () => {
+  const { stops } = await play(puzzle());
+  assert.deepEqual(stops[0].puzzle, {
+    kind: "read",
+    ask: "kaatib",
+    clues: [{ say: "kataba", means: "wrote" }],
+    options: ["writer", "house", "writes"],
+    answer: "writer",
+    hint: "",
+  });
+});
+
+test("the same experiment runs on another language, with only its name changed", async () => {
+  const other = { words: { house: "domo", "write.past": "skribis", "write.doer": "skribanto", "write.ending": "skribas" } };
+  const read = from({ it: puzzle() }, { tiny: tiny(), other });
+  const [here, there] = [await load(read, "it"), await load(read, "it", "other")];
+  assert.equal(here.stops[0].puzzle.ask, "kaatib");
+  assert.equal(there.stops[0].puzzle.ask, "skribanto");
+  assert.equal(there.stops[0].language, "other");
+});
+
+test("the game's own code has none of the story's languages in it", async () => {
+  const known = new Set(["gammo", "vel"]);
+  for (const name of ["gammo", "vel"]) {
+    for (const { say } of wordsOf(await open("languages", name)).values()) known.add(say);
   }
-  assert.ok(Object.keys(PATTERNS).length >= 5);
+  for (const file of ["game.js", "experiment.js", "language.js"]) {
+    const code = fs.readFileSync(path.join(__dirname, file), "utf8");
+    const found = code.split(/[^\p{L}-]+/u).filter((word) => known.has(word));
+    assert.deepEqual(found, [], file);
+  }
 });
 
-test("analyze refuses words the language cannot make", () => {
-  assert.equal(analyze("hello"), null);
-  assert.equal(analyze("misaval"), null); // svl has no tool form
-});
-
-test("the castle speaks gammo, and every word on it is a real gammo word", () => {
-  const { WORDS } = require("./gammo.js");
-  const castle = PLANETS[0];
-  assert.equal(castle.speaks, "gammo");
-  for (const clue of castle.puzzle.clues) assert.equal(WORDS[clue.say], clue.means);
-  assert.equal(WORDS[castle.puzzle.ask.say], castle.puzzle.answer);
-});
-
-for (const planet of PLANETS) {
-  test(`the ${planet.name} puzzle has exactly one right answer`, () => {
-    const { options, answer } = planet.puzzle;
-    assert.equal(new Set(options).size, options.length, "options repeat");
-    assert.equal(options.filter((o) => check(planet.puzzle, o)).length, 1);
-    assert.ok(options.includes(answer));
-    assert.ok(planet.puzzle.hint);
-    assert.equal(planet.puzzle.solved, undefined, "the game does not explain the answer");
-  });
+for (const [what, change, says] of [
+  ["a word the language doesn't have", (e) => (e.stops[0].read = "write.place"), /stop 1 \(one\): tiny has no word "write.place"/],
+  ["a word it doesn't have, in a hint", (e) => (e.stops[0].hint = "{houses}"), /tiny has no word "houses"/],
+  ["two answers that look the same", (e) => (e.stops[0].others = ["house", "house"]), /look the same: writer, house, house/],
+  ["a question both ways", (e) => (e.stops[0].write = "house"), /and not both/],
+  ["no question", (e) => delete e.stops[0].read, /it needs "read"/],
+  ["no clues", (e) => (e.stops[0].clues = []), /"clues" should be a list with at least one word/],
+  ["a sentence without its meaning", (e) => (e.stops[0].clues = [["write.past", "house"]]), /several words in a row need their meaning/],
+  ["a misspelled field", (e) => (e.stops[0].hnt = "look"), /"hnt" is not a field here/],
+  ["a scene nobody drew", (e) => (e.stops[0].strip = [{ scene: "moon" }]), /there is no scene "moon"/],
+  ["two stops with one name", (e) => e.stops.push(e.stops[0]), /stop 2 \(one\): another stop has this name/],
+  ["no language", (e) => delete e.language, /no language, here or at the top/],
+  ["no title", (e) => delete e.title, /"title" is missing/],
+  ["a question with nowhere for the word", (e) => (e.questions = { read: "what?" }), /needs one \{\} where the word goes/],
+  ["no stops", (e) => (e.stops = []), /"stops" is empty/],
+  ["stops that aren't a list", (e) => (e.stops = "one"), /"stops" should be a list/],
+  ["a pattern that isn't listed", (_, l) => (l.roots.write.forms.place = "desk"), /languages\/tiny.json: root "write" uses pattern "place"/],
+  ["a pattern with too many slots", (_, l) => (l.patterns.past = "1a2a3a4"), /more slots than "write" has letters/],
+  ["a word without a meaning", (_, l) => (l.roots.write.forms.past = ""), /write.past needs a meaning/],
+  ["marks nobody wrote", (_, l) => (l.marks = "tones"), /"marks" can be khalil, not "tones"/],
+  ["a sound its marks don't cover", (_, l) => (l.marks = "khalil"), /no "y"|has no "-"/],
+]) {
+  test(`${what} is named, not played`, async () => assert.match(await problemsWith(change), says));
 }
 
-for (const planet of PLANETS) {
-  test(`shuffling the ${planet.name} options keeps them, and moves the answer around`, () => {
-    const { options, answer } = planet.puzzle;
-    const before = [...options];
-    const places = new Set();
-    for (let i = 0; i < 500; i++) {
-      const order = shuffled(options);
-      assert.deepEqual([...order].sort(), [...before].sort());
-      assert.equal(order.filter((o) => check(planet.puzzle, o)).length, 1);
-      places.add(order.indexOf(answer));
+test("an empty language is refused", () => {
+  assert.match(languageProblems({ about: "nothing yet" }).join(), /it has no words/);
+  assert.match(languageProblems([]).join(), /one \{ \} object/);
+});
+
+for (const name of names("experiments")) {
+  test(`${name} can be played, and each puzzle has one right answer`, async () => {
+    const { stops } = await load(open, name);
+    for (const { puzzle } of stops) {
+      assert.equal(new Set(puzzle.options).size, puzzle.options.length);
+      assert.equal(puzzle.options.filter((option) => check(puzzle, option)).length, 1);
     }
-    assert.equal(places.size, options.length, "the answer can be anywhere");
-    assert.deepEqual(options, before, "the puzzle itself is not changed");
   });
 }
 
-test("the route is a linked list that ends at Bob's planet", () => {
-  const names = [];
-  for (let node = chain(PLANETS); node; node = node.next) names.push(node.name);
-  assert.deepEqual(names, PLANETS.map((p) => p.name));
-  assert.equal(names.at(-1), "vael");
+for (const name of names("languages")) {
+  test(`${name} has nothing wrong with it`, async () => {
+    assert.deepEqual(languageProblems(await open("languages", name)), []);
+  });
+}
+
+test("shuffling the options keeps them, and moves the answer around", () => {
+  const options = ["a", "b", "c", "d"];
+  const places = new Set();
+  for (let i = 0; i < 500; i++) {
+    const order = shuffled(options);
+    assert.deepEqual([...order].sort(), options);
+    places.add(order.indexOf("a"));
+  }
+  assert.equal(places.size, options.length, "the answer can be anywhere");
+  assert.deepEqual(options, ["a", "b", "c", "d"], "the puzzle itself is not changed");
+});
+
+test("the stops are a linked list", () => {
+  const seen = [];
+  for (let stop = chain([{ name: "a" }, { name: "b" }]); stop; stop = stop.next) seen.push(stop.name);
+  assert.deepEqual(seen, ["a", "b"]);
   assert.equal(chain([]), null);
 });
 
-test("every strip is three panels", () => {
-  for (const strip of [...PLANETS.map((p) => p.strip), ENDING]) {
-    assert.equal(strip.length, 3);
-    for (const panel of strip) assert.ok(panel.scene);
-  }
+// the story
+
+test("vel builds its words from roots and patterns", async () => {
+  const vel = wordsOf(await open("languages", "vel"));
+  assert.deepEqual(vel.get("speak.past"), { say: "kalav", means: "spoke" });
+  assert.deepEqual(vel.get("speak.doer"), { say: "kaaliv", means: "speaker" });
+  assert.deepEqual(vel.get("travel.tool"), { say: "midram", means: "ship" });
+  assert.deepEqual(vel.get("travel.mutual"), { say: "tadaaram", means: "traveled toward each other" });
+  assert.ok(!vel.has("befriend.tool"), "a root only takes the patterns it lists");
+  const spellings = [...vel.values()].map(({ say }) => say);
+  assert.equal(new Set(spellings).size, spellings.length, "no two words are spelled the same");
+});
+
+test("the story starts at the castle, in gammo, and ends at Bob's planet", async () => {
+  const { stops, ending } = await load(open, "gammo");
+  assert.deepEqual(stops.map((stop) => stop.name), ["castle", "kelo", "tesk", "ondo", "vael"]);
+  assert.deepEqual(stops.map((stop) => stop.language), ["gammo", "vel", "vel", "vel", "vel"]);
+  assert.ok(stops[0].marks, "gammo's marks are drawn");
+  assert.equal(stops[3].puzzle.answer, "hazan daarim");
+  for (const strip of [...stops.map((stop) => stop.strip), ending]) assert.equal(strip.length, 3);
+  for (const { puzzle } of stops) assert.ok(puzzle.hint);
 });
