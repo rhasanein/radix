@@ -1,8 +1,8 @@
 // Says what is wrong with a language or an experiment before anyone plays it.
 //
-//     node game/check.ts                           every file
-//     node game/check.ts <experiment>              one experiment
-//     node game/check.ts <experiment> <language>   the same one, on another language
+//     node check.ts                           every file
+//     node check.ts <experiment>              one experiment
+//     node check.ts <experiment> <language>   the same one, on another language
 //
 // It loads files with the game's own code, so what passes here can be played.
 
