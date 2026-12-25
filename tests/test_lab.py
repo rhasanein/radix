@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import json
+from types import SimpleNamespace
+
 import pytest
 
 from radix.lab import who_did_what
+from radix.lab.notebook import Notebook, table
+from radix.lab.readers import ClaudeReader, FirstNounReader, LabError, question
 
 
 def test_the_verb_ending_says_who_did_it():
@@ -44,3 +49,126 @@ def test_a_sentence_it_cannot_read_comes_back_as_an_error():
 )
 def test_the_english_twin_is_the_same_event(arabic, english):
     assert who_did_what(arabic)["english"] == english
+
+
+def reply(*content, stop_reason="end_turn"):
+    """What the API client returns, with only the parts the lab looks at."""
+    return SimpleNamespace(
+        model="claude-haiku-5-5",
+        stop_reason=stop_reason,
+        content=list(content),
+        usage=SimpleNamespace(
+            input_tokens=1_000,
+            output_tokens=1_000,
+            cache_creation_input_tokens=0,
+            cache_read_input_tokens=0,
+            iterations=None,
+        ),
+    )
+
+
+def text(words):
+    return SimpleNamespace(type="text", text=words)
+
+
+class FakeClient:
+    """Stands in for the API client: gives the replies it was handed, in order."""
+
+    def __init__(self, *replies):
+        self.replies = list(replies)
+        self.requests = []
+        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self.create))
+
+    def create(self, **request):
+        self.requests.append(request)
+        return self.replies.pop(0)
+
+
+def says(doer, receiver):
+    return reply(text(json.dumps({"doer": doer, "receiver": receiver})))
+
+
+def test_the_first_noun_guesser_is_right_only_when_the_order_is():
+    notebook = Notebook(FirstNounReader())
+    assert notebook.ask("ضربت سلمى موسى")["right"]
+    assert not notebook.ask("ضربت موسى سلمى")["right"]
+    assert notebook.ask("ضربت موسى سلمى", "english")["right"]
+
+
+def test_the_question_gives_away_neither_the_order_nor_the_clue():
+    asked = question("ضربت موسى سلمى", ["musa", "salma"])
+    assert asked == question("ضربت موسى سلمى", ["salma", "musa"])
+    assert "agreement" not in asked
+
+
+def test_a_model_can_only_answer_with_the_nouns_or_unclear():
+    client = FakeClient(says("salma", "musa"))
+    notebook = Notebook(ClaudeReader("claude-haiku-5-5", client=client))
+    answer = notebook.ask("ضربت موسى سلمى")
+    assert answer["right"]
+    assert (answer["model"], answer["effort"]) == ("claude-haiku-5-5", "medium")
+    schema = client.requests[0]["output_config"]["format"]["schema"]
+    assert schema["properties"]["doer"]["enum"] == ["musa", "salma", "unclear"]
+    assert notebook.reader.cost > 0
+
+
+def test_unclear_is_right_when_the_grammar_gives_no_answer():
+    client = FakeClient(says("unclear", "unclear"), says("musa", "isa"))
+    notebook = Notebook(ClaudeReader("claude-haiku-5-5", client=client))
+    assert notebook.ask("ضربت موسى عيسى")["right"]
+    assert not notebook.ask("ضربت موسى عيسى")["right"]
+    assert notebook.score()["changed_its_answer"] == 1
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        reply(text('{"doer": "sal'), stop_reason="max_tokens"),
+        reply(stop_reason="refusal"),
+        reply(text("salma, I think")),
+    ],
+)
+def test_half_an_answer_is_not_marked_but_is_paid_for(bad):
+    notebook = Notebook(ClaudeReader("claude-haiku-5-5", client=FakeClient(bad)))
+    with pytest.raises(LabError):
+        notebook.ask("ضربت موسى سلمى")
+    assert notebook.answers == []
+    assert notebook.reader.cost > 0
+
+
+@pytest.mark.parametrize(
+    ("sentence", "language", "why"),
+    [
+        ("ضرب موسى", "arabic", "got 2 words"),
+        ("ضرب موسى موسى", "arabic", "must be different"),
+        ("ضربت موسى عيسى", "english", "no English twin"),
+        ("ضربت موسى سلمى", "french", "arabic or english"),
+    ],
+)
+def test_a_question_that_cannot_be_marked_is_not_asked(sentence, language, why):
+    client = FakeClient()
+    notebook = Notebook(ClaudeReader("claude-haiku-5-5", client=client))
+    with pytest.raises(LabError, match=why):
+        notebook.ask(sentence, language)
+    assert client.requests == []
+
+
+def test_the_score_keeps_easy_sentences_apart_from_hard_ones():
+    notebook = Notebook(FirstNounReader())
+    for sentence in ("ضربت سلمى موسى", "ضربت موسى سلمى", "أكل الخبزُ موسى"):
+        notebook.ask(sentence)
+        notebook.ask(sentence, "english")
+    assert table(notebook.score()).splitlines() == [
+        "decided by  clues       arabic  english",
+        "agreement   agree          1/1      1/1",
+        "agreement   disagree       0/1      1/1",
+        "case        disagree       1/1      1/1",
+        "1 of the 1 arabic mistakes named the first noun",
+    ]
+
+
+def test_every_answer_is_saved_as_it_comes():
+    saved = []
+    notebook = Notebook(FirstNounReader(), save=saved.append)
+    notebook.ask("ضربت موسى سلمى")
+    assert saved == notebook.answers
