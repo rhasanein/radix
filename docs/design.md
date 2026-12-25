@@ -60,7 +60,7 @@ Rejected: positional arguments, `hit(salma, musa)`. That ties the meaning to the
 | read | `grammar.peggy` | text | the syntax tree in `tree.ts` |
 | generate | `generate.ts` | the tree | JavaScript's own tree (ESTree), which escodegen prints |
 
-Everything that can be refused is refused while reading, where the line and the column are still known. The generator never fails on a tree the grammar built.
+Everything that can be refused is refused while reading, where the line and the column are still known. The generator has one way to fail, a tree too deep for the stack, and `compile` reports it the same way.
 
 A function takes its arguments by role or by place, never both. `(hit musa :patient salma)` would need a rule for which role the first place fills, and that rule is the word order the roles are there to replace.
 

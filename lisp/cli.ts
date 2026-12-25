@@ -6,8 +6,8 @@
 
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { generate } from "./generate.ts";
-import { LispError, read } from "./read.ts";
+import { compile, LispError } from "./compile.ts";
+import { read } from "./read.ts";
 
 const { values, positionals } = parseArgs({
   options: { tree: { type: "boolean", default: false } },
@@ -16,8 +16,8 @@ const { values, positionals } = parseArgs({
 const [file] = positionals;
 
 try {
-  const tree = read(readFileSync(file ?? 0, "utf8"));
-  console.log(values.tree ? JSON.stringify(tree, null, 2) : generate(tree));
+  const lisp = readFileSync(file ?? 0, "utf8");
+  console.log(values.tree ? JSON.stringify(read(lisp), null, 2) : compile(lisp));
 } catch (error) {
   if (!(error instanceof LispError)) throw error;
   const place = error.at ? `:${error.at.line}:${error.at.column}` : "";
