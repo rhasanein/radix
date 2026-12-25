@@ -317,6 +317,12 @@ def test_the_saved_runs_are_still_marked_the_same():
         (haiku, "english", "ساعدت موسى ليلى"): (10, 10),
         (haiku, "english", "ساعدت عيسى ليلى"): (10, 10),
         (haiku, "english", "ضربت موسى ليلى"): (10, 10),
+        (haiku, "arabic", "ساعدت ليلى موسى"): (10, 10),
+        (haiku, "arabic", "ساعد عيسى موسى"): (10, 10),
+        (haiku, "arabic", "ساعدت ليلى عيسى"): (10, 10),
+        (haiku, "english", "ساعدت ليلى موسى"): (10, 10),
+        (haiku, "english", "ساعد عيسى موسى"): (10, 10),
+        (haiku, "english", "ساعدت ليلى عيسى"): (10, 10),
         (sonnet, "arabic", "ساعدت موسى ليلى"): (10, 10),
         (sonnet, "english", "ساعدت موسى ليلى"): (10, 10),
     }

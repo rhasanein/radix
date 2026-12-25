@@ -38,12 +38,26 @@ in all three, layla did it: the ت on the verb is feminine, and she is the only 
 - with isa, its 3 misses were all "unclear". it never said isa did it.
 - sonnet reads the same sentence right every time, so the sentence can be read. it cost about 12 times more per question ($0.0016 against $0.00013).
 
-## why
+## 3. is it the story of musa?
 
-my guess is the story of musa in the training data. he helps two women water their flock (quran 28:23-24), so haiku may expect musa to be the one who helps, and that beats the ت. nothing here tests it yet.
+my guess was the story of musa in the training data: he helps two women water their flock (quran 28:23-24), so haiku may expect musa to be the one who helps, and that beats the ت.
 
-a first test is to put musa second, so word order no longer points to him: `ساعدت ليلى موسى` (layla helped musa) and `ساعد عيسى موسى` (isa helped musa). if haiku still says musa helped, something pulls him into that role. if it gets them right, he only wins when he also comes first. either way it wouldn't show that the story is the cause: that needs other verbs and other famous names.
+if that pull is strong, haiku should make musa the helper even when he comes second. so, written down before any answers:
+
+```
+python -m radix ask "ساعدت ليلى موسى" "ساعد عيسى موسى" "ساعدت ليلى عيسى" --times 10 --model claude-haiku-5-5 --out musa-second.jsonl
+```
+
+data: `2026-12-24-musa-second-haiku.jsonl`.
+
+| sentence | meaning | arabic | english |
+| --- | --- | --- | --- |
+| ساعدت ليلى موسى | layla helped musa | 10/10 | 10/10 |
+| ساعد عيسى موسى | isa helped musa | 10/10 | 10/10 |
+| ساعدت ليلى عيسى | layla helped isa | 10/10 | 10/10 |
+
+it doesn't. `ساعد عيسى موسى` was the best chance: the grammar allows both readings and only word order says isa, and haiku still never picked musa. so in these sentences haiku is wrong every time only when three things meet: "helped", musa, and musa first. the story could still be a small push that wins only when word order points to him too, but nothing here shows that.
 
 ## caveats
 
-this is three sentences and two models, and asking one sentence 10 times says how steady the answer is, not how the model does on arabic. the next list should be longer and written before any answers are seen.
+this is a handful of sentences and two models, and asking one sentence 10 times says how steady the answer is, not how the model does on arabic. the next list should be longer, with other verbs and other famous names, and written before any answers are seen.
