@@ -8,6 +8,7 @@ import shutil
 import pytest
 
 from radix.__main__ import main
+from radix.lab.readers import LabError
 from radix.simulation.chain import LearnerError
 from radix.simulation.learners import ExemplarLearner
 from radix.simulation.run import code_version
@@ -299,3 +300,39 @@ def test_ask_checks_the_whole_list_before_asking_any_of_it(capsys):
 def test_ask_refuses_a_model_it_cannot_price(capsys):
     assert main(["ask", HARD, "--model", "claude-9"]) == 1
     assert "no price for claude-9" in capsys.readouterr().err
+
+
+def test_lab_prints_the_report_and_the_score_it_did_not_write(
+    tmp_path, monkeypatch, capsys
+):
+    def investigate(self, question):
+        self.notebook.ask(HARD)
+        return "it is always right"
+
+    monkeypatch.setattr("radix.lab.director.new_client", object)
+    monkeypatch.setattr("radix.lab.director.Director.investigate", investigate)
+    out = tmp_path / "lab.jsonl"
+    argv = ["lab", "why?", "--model", "first-noun", "--out", str(out)]
+    assert main(argv) == 0
+    printed = capsys.readouterr()
+    assert printed.out.startswith("it is always right\n")
+    assert "0/1" in printed.out
+    assert "stops testing at $0.50 or 15 turns" in printed.err
+    answer, report = [json.loads(line) for line in out.read_text().splitlines()]
+    assert answer["right"] is False
+    assert (report["question"], report["report"]) == ("why?", "it is always right")
+
+
+def test_a_lab_that_stops_early_keeps_what_it_heard(tmp_path, monkeypatch, capsys):
+    def investigate(self, question):
+        self.notebook.ask(HARD)
+        raise LabError("the director stopped early: refusal")
+
+    monkeypatch.setattr("radix.lab.director.new_client", object)
+    monkeypatch.setattr("radix.lab.director.Director.investigate", investigate)
+    out = tmp_path / "lab.jsonl"
+    assert main(["lab", "--model", "first-noun", "--out", str(out)]) == 1
+    printed = capsys.readouterr()
+    assert "stopped early: refusal" in printed.err
+    assert "0/1" in printed.out
+    assert len(out.read_text().splitlines()) == 1
