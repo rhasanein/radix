@@ -336,3 +336,11 @@ def test_a_lab_that_stops_early_keeps_what_it_heard(tmp_path, monkeypatch, capsy
     assert "stopped early: refusal" in printed.err
     assert "0/1" in printed.out
     assert len(out.read_text().splitlines()) == 1
+
+
+def test_a_run_that_saved_nothing_leaves_no_file_behind(tmp_path, monkeypatch):
+    monkeypatch.setattr("radix.lab.director.new_client", object)
+    out = tmp_path / "lab.jsonl"
+    argv = ["lab", "--model", "first-noun", "--budget", "0", "--out", str(out)]
+    assert main(argv) == 1
+    assert not out.exists()

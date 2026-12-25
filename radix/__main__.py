@@ -17,7 +17,8 @@ import argparse
 import json
 import os
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import TextIO
 
 from radix.compiler import to_javascript, to_lisp
@@ -262,14 +263,27 @@ def _reader(args: argparse.Namespace) -> Reader:
     return ClaudeReader(args.model, args.effort)
 
 
-def _new_file(path: str | None) -> TextIO:
-    """Open a file for answers. An existing one is never written over."""
+@contextmanager
+def _new_file(path: str | None) -> Iterator[TextIO]:
+    """Open a file for answers. An existing one is never written over.
+
+    A run that ends before its first answer leaves no file behind, or the same
+    command would be refused the second time.
+    """
     if path is None:
-        return open(os.devnull, "w", encoding="utf-8")
+        with open(os.devnull, "w", encoding="utf-8") as nowhere:
+            yield nowhere
+        return
     try:
-        return open(path, "x", encoding="utf-8")
+        out = open(path, "x", encoding="utf-8")
     except FileExistsError as e:
         raise ValueError(f"{path} already exists; give --out a new name") from e
+    try:
+        with out:
+            yield out
+    finally:
+        if os.path.getsize(path) == 0:
+            os.remove(path)
 
 
 def _saver(out: TextIO) -> Callable[[dict], None]:
