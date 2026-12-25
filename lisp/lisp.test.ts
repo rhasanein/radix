@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -113,4 +113,14 @@ test("deep nesting is refused, not a crash, and stays quick", () => {
     ["(let ((x ", ")) x)"],
   ])
     compile(open.repeat(100) + "f" + close.repeat(100));
+});
+
+test("the command line prints the JavaScript, the tree or the problem", () => {
+  const cli = (args: string[], input = "") => {
+    const done = spawnSync("node", [`${here}cli.ts`, ...args], { input, encoding: "utf8" });
+    return [done.status, done.stdout.trim(), done.stderr.trim()];
+  };
+  assert.deepEqual(cli([], "(+ 1 2)"), [0, "1 + 2;", ""]);
+  assert.equal(JSON.parse(cli(["--tree"], "(+ 1 2)")[1] as string)[0].operator, "+");
+  assert.deepEqual(cli([], "(+ 1)"), [1, "", 'input:1:5: expected a value, but found ")"']);
 });
