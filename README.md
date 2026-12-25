@@ -152,4 +152,6 @@ python -m radix lab --model claude-haiku-5-5 --budget 0.50 --out lab.jsonl
 
 it has three tools: the compiler, the model being tested, and the score. the marking and counting are done in code, and the score is printed under its report, so a number it gets wrong can be seen. it stops testing at the budget or after 15 turns; the report comes on top and costs a little more. it picks sentences because of earlier mistakes, so its score is for finding where to look. `ask` with a list written beforehand is the fair measure. the director is claude-opus-5-6 unless you pass `--director`, and that model needs an account that allows 30-day data retention.
 
+first runs, with every answer: `experiments/who-did-what/`.
+
 to run the page in `try/` on your own computer: `python -m http.server`, then open http://localhost:8000/try/.

@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from radix.lab import who_did_what
 from radix.lab.director import WRAP_UP, Director
-from radix.lab.notebook import Notebook, table
+from radix.lab.notebook import Notebook, answer_key, table
 from radix.lab.readers import ClaudeReader, FirstNounReader, LabError, question
 
 
@@ -277,3 +278,51 @@ def test_tools_in_a_reply_that_was_cut_short_are_not_run(why):
 def test_limits_that_make_no_sense_are_refused(limits):
     with pytest.raises(ValueError):
         direct(**limits)
+
+
+def test_the_saved_runs_are_still_marked_the_same():
+    # The numbers in experiments/who-did-what/README.md: a change to the
+    # compiler that moves its answer key has to be noticed.
+    folder = Path(__file__).parent.parent / "experiments" / "who-did-what"
+    right = {}
+    for path in sorted(folder.glob("*.jsonl")):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        for a in map(json.loads, lines):
+            if "report" in a:
+                continue
+            key = answer_key(a["sentence"])
+            assert (a["doer"], a["receiver"]) == (key["doer"], key["receiver"])
+            assert (a["decided_by"], a["against"]) == (
+                key["decided_by"],
+                key["against"],
+            )
+            said = (a["said_doer"], a["said_receiver"])
+            assert a["right"] == (said == (key["doer"], key["receiver"]))
+            if "director" in path.name:
+                row = (a["language"], "disagree" if a["against"] else "agree")
+            else:
+                row = (a["model"], a["language"], a["sentence"])
+            got, asked = right.get(row, (0, 0))
+            right[row] = (got + a["right"], asked + 1)
+
+    haiku, sonnet = "claude-haiku-5-5", "claude-sonnet-5-6"
+    assert right == {
+        ("arabic", "agree"): (5, 5),
+        ("arabic", "disagree"): (25, 39),
+        ("english", "agree"): (2, 2),
+        ("english", "disagree"): (9, 9),
+        (haiku, "arabic", "ساعدت موسى ليلى"): (0, 10),
+        (haiku, "arabic", "ساعدت عيسى ليلى"): (7, 10),
+        (haiku, "arabic", "ضربت موسى ليلى"): (9, 10),
+        (haiku, "english", "ساعدت موسى ليلى"): (10, 10),
+        (haiku, "english", "ساعدت عيسى ليلى"): (10, 10),
+        (haiku, "english", "ضربت موسى ليلى"): (10, 10),
+        (haiku, "arabic", "ساعدت ليلى موسى"): (10, 10),
+        (haiku, "arabic", "ساعد عيسى موسى"): (10, 10),
+        (haiku, "arabic", "ساعدت ليلى عيسى"): (10, 10),
+        (haiku, "english", "ساعدت ليلى موسى"): (10, 10),
+        (haiku, "english", "ساعد عيسى موسى"): (10, 10),
+        (haiku, "english", "ساعدت ليلى عيسى"): (10, 10),
+        (sonnet, "arabic", "ساعدت موسى ليلى"): (10, 10),
+        (sonnet, "english", "ساعدت موسى ليلى"): (10, 10),
+    }
