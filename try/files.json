@@ -1,0 +1,18 @@
+[
+  "radix/__init__.py",
+  "radix/arabic.py",
+  "radix/data/lexicon.json",
+  "radix/syntax/__init__.py",
+  "radix/syntax/lexicon.py",
+  "radix/syntax/mechanisms.py",
+  "radix/syntax/models.py",
+  "radix/syntax/parser.py",
+  "radix/syntax/tokens.py",
+  "radix/compiler/__init__.py",
+  "radix/compiler/run.py",
+  "radix/compiler/to_javascript.py",
+  "radix/compiler/to_lisp.py",
+  "radix/lab/__init__.py",
+  "radix/lab/tools.py",
+  "try/answer.py"
+]

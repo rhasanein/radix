@@ -7,6 +7,8 @@ python -m radix compile "ضربت موسى سلمى"           print the Lisp, t
 python -m radix run "ضربت موسى سلمى"               run it in node: salma hit musa
 python -m radix chain                              iterated learning, free baseline learner
 python -m radix chain --learner claude --model claude-haiku-5-5 --estimate
+python -m radix ask "ضربت موسى سلمى" --model first-noun    ask a reader, and mark it
+python -m radix lab --model claude-haiku-5-5       an agent investigates that model
 """
 
 from __future__ import annotations
@@ -15,9 +17,23 @@ import argparse
 import json
 import os
 import sys
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import TextIO
 
 from radix.compiler import to_javascript, to_lisp
 from radix.compiler.run import run_sentence
+from radix.lab.director import QUESTION, Director
+from radix.lab.notebook import LANGUAGES, Notebook, answer_key
+from radix.lab.notebook import table as score_table
+from radix.lab.readers import (
+    UNCLEAR,
+    ClaudeReader,
+    FirstNounReader,
+    LabError,
+    Reader,
+)
 from radix.simulation.chain import LearnerError
 from radix.simulation.claude import ClaudeLearner, estimate
 from radix.simulation.learners import ExemplarLearner
@@ -40,6 +56,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "chain":
             return chain(args)
+        if args.command == "ask":
+            return ask(args)
+        if args.command == "lab":
+            return lab(args)
         if args.command == "compile":
             lisp = to_lisp(args.sentence)
             print(lisp)
@@ -50,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         mechanisms = [m for m in RANKING if m not in args.without]
         result = parse(args.sentence, mechanisms)
-    except (ValueError, OSError, LearnerError) as e:  # ParseError included
+    except (ValueError, OSError, LearnerError, LabError) as e:  # ParseError included
         print(f"error: {e}", file=sys.stderr)
         return 1
 
@@ -164,6 +184,128 @@ def _saved(args: argparse.Namespace, about: dict) -> tuple[list[dict], int]:
     return records, size
 
 
+def ask(args: argparse.Namespace) -> int:
+    """Ask one reader every sentence, in Arabic and in English.
+
+    The list is fixed before the first answer comes back, so the score is a
+    fair one: nobody picked the next sentence because of the last answer.
+    """
+    sentences = list(args.sentences)
+    if args.file:
+        with open(args.file, encoding="utf-8") as f:
+            sentences += [s.strip() for s in f if s.strip() and s[0] != "#"]
+    if args.times < 1:
+        raise ValueError(f"--times must be at least 1, got {args.times}")
+    if not sentences:
+        raise ValueError("give at least one sentence, or --file")
+    # a mistake in the list should be found before any of it is paid for
+    twins = {s: answer_key(s)["english"] for s in sentences}
+
+    reader = _reader(args)
+    with _new_file(args.out) as out:
+        notebook = Notebook(reader, save=_saver(out))
+        try:
+            for sentence in sentences:
+                for language in LANGUAGES if twins[sentence] else ("arabic",):
+                    for _ in range(args.times):
+                        print(_marked(notebook.ask(sentence, language)), flush=True)
+        finally:  # what was answered counts, even if the run stopped early
+            if notebook.answers:
+                print(f"\n{score_table(notebook.score())}")
+            if reader.cost:
+                print(f"spent ${reader.cost:.4f}", file=sys.stderr)
+    return 0
+
+
+def lab(args: argparse.Namespace) -> int:
+    """Let the director investigate one model, then print its report.
+
+    The score is printed under the report and comes from the notebook, not
+    from the director, so a number it got wrong can be seen.
+    """
+    reader = _reader(args)
+    with _new_file(args.out) as out:
+        save = _saver(out)
+        notebook = Notebook(reader, save=save)
+        director = Director(
+            notebook,
+            args.director,
+            budget=args.budget,
+            turns=args.turns,
+            progress=lambda text: print(text, file=sys.stderr, flush=True),
+        )
+        print(
+            f"{args.director} is testing {reader.name}; it stops testing at"
+            f" ${args.budget:.2f} or {args.turns} turns",
+            file=sys.stderr,
+        )
+        try:
+            report = director.investigate(args.question)
+            print(report)
+            save(
+                {
+                    "question": args.question,
+                    "by": args.director,
+                    "report": report,
+                    "score": notebook.score(),
+                    "cost": round(director.cost, 4),
+                }
+            )
+        finally:
+            if notebook.answers:
+                print(f"\n{score_table(notebook.score())}")
+            print(f"spent ${director.cost:.2f}", file=sys.stderr)
+    return 0
+
+
+def _reader(args: argparse.Namespace) -> Reader:
+    if args.model == FirstNounReader.name:
+        return FirstNounReader()
+    return ClaudeReader(args.model, args.effort)
+
+
+@contextmanager
+def _new_file(path: str | None) -> Iterator[TextIO]:
+    """Open a file for answers. An existing one is never written over.
+
+    A run that ends before its first answer leaves no file behind, or the same
+    command would be refused the second time.
+    """
+    if path is None:
+        with open(os.devnull, "w", encoding="utf-8") as nowhere:
+            yield nowhere
+        return
+    try:
+        Path(path).touch(exist_ok=False)
+    except FileExistsError as e:
+        raise ValueError(f"{path} already exists; give --out a new name") from e
+    try:
+        with open(path, "a", encoding="utf-8") as out:
+            yield out
+    finally:
+        if os.path.getsize(path) == 0:
+            os.remove(path)
+
+
+def _saver(out: TextIO) -> Callable[[dict], None]:
+    """Write each record with the commit that made it, as soon as it exists."""
+    code = code_version()
+
+    def save(record: dict) -> None:
+        out.write(line({"code": code, **record}))
+        out.flush()
+
+    return save
+
+
+def _marked(answer: dict) -> str:
+    said = f"{answer['said_doer']} did it"
+    if answer["said_doer"] == UNCLEAR:
+        said = UNCLEAR
+    mark = "right" if answer["right"] else f"wrong, it was {answer['doer']}"
+    return f"{answer['asked']}  {said}: {mark}"
+
+
 def explain(result: Parse) -> str:
     """A plain-text account of a parse: the outcome, then every verdict."""
     lines = [result.sentence.text, _outcome(result), ""]
@@ -227,7 +369,37 @@ def _arguments() -> argparse.ArgumentParser:
         "--resume", action="store_true", help="go on with the run saved in --out"
     )
     i.add_argument("--estimate", action="store_true", help="print the cost and stop")
+
+    a = commands.add_parser(
+        "ask", help="ask a reader who did what, and mark it by the compiler"
+    )
+    a.add_argument("sentences", nargs="*", metavar="sentence")
+    a.add_argument("--file", help="more sentences, one per line; # starts a comment")
+    a.add_argument("--times", type=int, default=1, help="ask each one this often")
+    _who_is_tested(a)
+
+    d = commands.add_parser("lab", help="let an agent investigate one model")
+    d.add_argument("question", nargs="?", default=QUESTION)
+    d.add_argument("--director", default="claude-opus-5-6", help="who investigates")
+    d.add_argument(
+        "--budget",
+        type=float,
+        default=0.50,
+        help="dollars; testing stops there, and the report is a little on top",
+    )
+    d.add_argument("--turns", type=int, default=15)
+    _who_is_tested(d)
     return parser
+
+
+def _who_is_tested(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--model",
+        required=True,
+        help="who is tested: first-noun (free), or a model, e.g. claude-haiku-5-5",
+    )
+    parser.add_argument("--effort", default="medium", choices=["low", "medium", "high"])
+    parser.add_argument("--out", help="save every answer as JSON lines")
 
 
 if __name__ == "__main__":

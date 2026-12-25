@@ -8,6 +8,7 @@ import shutil
 import pytest
 
 from radix.__main__ import main
+from radix.lab.readers import LabError
 from radix.simulation.chain import LearnerError
 from radix.simulation.learners import ExemplarLearner
 from radix.simulation.run import code_version
@@ -257,3 +258,89 @@ def test_a_refused_answer_is_kept_beside_the_run(tmp_path, monkeypatch, capsys):
     note = json.loads((tmp_path / "chains.jsonl.rejected").read_text())
     assert (note["error"], note["answer"]) == (where, "what it said")
     assert "what it said" not in out.read_text()
+
+
+HARD = "ضربت موسى سلمى"  # salma did it, and musa is named first
+
+
+def test_ask_marks_the_reader_in_both_languages(capsys):
+    assert main(["ask", HARD, "--model", "first-noun"]) == 0
+    assert capsys.readouterr().out.splitlines()[:2] == [
+        f"{HARD}  musa did it: wrong, it was salma",
+        "Salma hit Musa.  salma did it: right",
+    ]
+
+
+def test_ask_reads_a_list_and_saves_every_answer(tmp_path):
+    sentences, out = tmp_path / "list.txt", tmp_path / "answers.jsonl"
+    # the second one has no English twin, so it is asked in Arabic only
+    sentences.write_text(f"# hard ones\n{HARD}\n\nضربت موسى عيسى\n", encoding="utf-8")
+    argv = ["ask", "--file", str(sentences), "--model", "first-noun"]
+    assert main([*argv, "--times", "2", "--out", str(out)]) == 0
+    saved = [json.loads(line) for line in out.read_text().splitlines()]
+    assert len(saved) == 6
+    assert saved[0]["code"] == code_version()
+
+
+def test_ask_never_writes_over_saved_answers(tmp_path, capsys):
+    out = tmp_path / "answers.jsonl"
+    out.write_text("paid for\n")
+    assert main(["ask", HARD, "--model", "first-noun", "--out", str(out)]) == 1
+    assert "already exists" in capsys.readouterr().err
+    assert out.read_text() == "paid for\n"
+
+
+def test_ask_checks_the_whole_list_before_asking_any_of_it(capsys):
+    assert main(["ask", HARD, "ضرب موسى", "--model", "first-noun"]) == 1
+    printed = capsys.readouterr()
+    assert "got 2 words" in printed.err
+    assert printed.out == ""
+
+
+def test_ask_refuses_a_model_it_cannot_price(capsys):
+    assert main(["ask", HARD, "--model", "claude-9"]) == 1
+    assert "no price for claude-9" in capsys.readouterr().err
+
+
+def test_lab_prints_the_report_and_the_score_it_did_not_write(
+    tmp_path, monkeypatch, capsys
+):
+    def investigate(self, question):
+        self.notebook.ask(HARD)
+        return "it is always right"
+
+    monkeypatch.setattr("radix.lab.director.new_client", object)
+    monkeypatch.setattr("radix.lab.director.Director.investigate", investigate)
+    out = tmp_path / "lab.jsonl"
+    argv = ["lab", "why?", "--model", "first-noun", "--out", str(out)]
+    assert main(argv) == 0
+    printed = capsys.readouterr()
+    assert printed.out.startswith("it is always right\n")
+    assert "0/1" in printed.out
+    assert "stops testing at $0.50 or 15 turns" in printed.err
+    answer, report = [json.loads(line) for line in out.read_text().splitlines()]
+    assert answer["right"] is False
+    assert (report["question"], report["report"]) == ("why?", "it is always right")
+
+
+def test_a_lab_that_stops_early_keeps_what_it_heard(tmp_path, monkeypatch, capsys):
+    def investigate(self, question):
+        self.notebook.ask(HARD)
+        raise LabError("the director stopped early: refusal")
+
+    monkeypatch.setattr("radix.lab.director.new_client", object)
+    monkeypatch.setattr("radix.lab.director.Director.investigate", investigate)
+    out = tmp_path / "lab.jsonl"
+    assert main(["lab", "--model", "first-noun", "--out", str(out)]) == 1
+    printed = capsys.readouterr()
+    assert "stopped early: refusal" in printed.err
+    assert "0/1" in printed.out
+    assert len(out.read_text().splitlines()) == 1
+
+
+def test_a_run_that_saved_nothing_leaves_no_file_behind(tmp_path, monkeypatch):
+    monkeypatch.setattr("radix.lab.director.new_client", object)
+    out = tmp_path / "lab.jsonl"
+    argv = ["lab", "--model", "first-noun", "--budget", "0", "--out", str(out)]
+    assert main(argv) == 1
+    assert not out.exists()

@@ -1,0 +1,142 @@
+"""The lab's notebook: every answer, marked by the compiler, and the counts.
+
+The marking and the counting are done here, in code. An agent that reads the
+notebook can be wrong about what the numbers mean, but not about the numbers.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from radix.lab.readers import UNCLEAR, LabError, Reader
+from radix.lab.tools import who_did_what
+
+LANGUAGES = ("arabic", "english")
+
+
+def answer_key(sentence: str) -> dict:
+    """What the compiler says, or LabError if no answer could be marked by it."""
+    key = who_did_what(sentence)
+    if "error" in key:
+        raise LabError(f"{sentence}: {key['error']}")
+    if len(set(key["nouns"])) < 2:
+        raise LabError(f"{sentence}: the two nouns must be different")
+    return key
+
+
+class Notebook:
+    """`save`, if given, is called with each answer as soon as there is one."""
+
+    def __init__(self, reader: Reader, save: Callable[[dict], None] | None = None):
+        self.reader = reader
+        self.answers: list[dict] = []
+        self._save = save
+
+    def ask(self, sentence: str, language: str = "arabic") -> dict:
+        """Ask the reader who did it, mark the answer, and write it down.
+
+        In English the reader gets the English twin of the Arabic sentence:
+        the same event, told by word order alone. A model that misses the twin
+        too has not shown that the Arabic grammar was the hard part.
+        """
+        if language not in LANGUAGES:
+            raise LabError(f"language must be arabic or english, not {language}")
+        key = answer_key(sentence)
+        doer, receiver = key["doer"] or UNCLEAR, key["receiver"] or UNCLEAR
+        asked, nouns = sentence, key["nouns"]
+        if language == "english":
+            if key["english"] is None:
+                raise LabError(
+                    f"no English twin: the sentence is {key['status']}, so there"
+                    " is no answer to translate"
+                )
+            asked, nouns = key["english"], [doer, receiver]
+
+        answer = self.reader.read(asked, nouns)
+        record = {
+            "sentence": sentence,
+            "language": language,
+            "asked": asked,
+            "said_doer": answer.doer,
+            "said_receiver": answer.receiver,
+            "doer": doer,
+            "receiver": receiver,
+            "right": (answer.doer, answer.receiver) == (doer, receiver),
+            "decided_by": key["decided_by"],
+            "against": key["against"],
+            "first_noun": nouns[0],
+            "model": self.reader.name,
+            "answered_by": answer.answered_by,
+            "effort": self.reader.effort,
+        }
+        self.answers.append(record)
+        if self._save:
+            self._save(record)
+        return record
+
+    def score(self) -> dict:
+        """Right answers out of all answers, by the clue that decided.
+
+        `clues` is "agree" when no clue pointed the other way and "disagree"
+        when one did. The two are kept apart because only the second kind can
+        tell reading the grammar from a lucky guess. A sentence decided by
+        nothing has no answer, and "unclear" is the right thing to say.
+        """
+        rows: dict[tuple, dict] = {}
+        for a in self.answers:
+            decided = a["decided_by"] or "nothing"
+            clues = "disagree" if a["against"] else "agree"
+            if not a["decided_by"]:
+                clues = "-"
+            row = rows.setdefault(
+                (decided, clues),
+                {
+                    "decided_by": decided,
+                    "clues": clues,
+                    **{lang: {"right": 0, "asked": 0} for lang in LANGUAGES},
+                },
+            )
+            row[a["language"]]["asked"] += 1
+            row[a["language"]]["right"] += a["right"]
+
+        missed = [
+            a for a in self.answers if a["language"] == "arabic" and not a["right"]
+        ]
+        repeats: dict[tuple, list] = {}
+        for a in self.answers:
+            said = (a["said_doer"], a["said_receiver"])
+            repeats.setdefault((a["sentence"], a["language"]), []).append(said)
+        again = [said for said in repeats.values() if len(said) > 1]
+        return {
+            "rows": [rows[key] for key in sorted(rows)],
+            "arabic_mistakes": len(missed),
+            "mistakes_naming_the_first_noun": sum(
+                a["said_doer"] == a["first_noun"] for a in missed
+            ),
+            "asked_more_than_once": len(again),
+            "changed_its_answer": sum(len(set(said)) > 1 for said in again),
+        }
+
+
+def table(score: dict) -> str:
+    """The score, for a person to read."""
+    lines = [f"{'decided by':<12}{'clues':<10}{'arabic':>8}{'english':>9}"]
+    for row in score["rows"]:
+        arabic, english = (
+            f"{row[lang]['right']}/{row[lang]['asked']}" if row[lang]["asked"] else "-"
+            for lang in LANGUAGES
+        )
+        lines.append(
+            f"{row['decided_by']:<12}{row['clues']:<10}{arabic:>8}{english:>9}"
+        )
+    if score["arabic_mistakes"]:
+        lines.append(
+            f"{score['mistakes_naming_the_first_noun']} of the"
+            f" {score['arabic_mistakes']} arabic mistakes named the first noun"
+        )
+    if score["asked_more_than_once"]:
+        lines.append(
+            f"{score['changed_its_answer']} of {score['asked_more_than_once']}"
+            " questions asked again got a different answer"
+        )
+    return "\n".join(lines)

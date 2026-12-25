@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `python -m radix lab`: an agent, the director, investigates whether a model reads Arabic grammar or guesses. It picks the sentences, asks the model, and writes a report. It stops testing at `--budget` dollars or `--turns` turns. The score under the report is counted in code.
+- `python -m radix ask`: puts a fixed list of sentences to a model, in Arabic and in English, and marks the answers with the compiler. `--model first-noun` is free. `--out` keeps every answer with the model, its effort and the commit.
+- `try/`: a page that runs the compiler in the browser, with a switch for each of the four clues.
+- Claude Opus 5.6 and Sonnet 5.6 can be used, in chains too.
 - The published experiment sends its results to a hosted server.
 - `pip install -e ".[claude]"` works; it failed because the package folder was never named. `.[api]` installs the results server.
 - `experiment/`: the page says "saved" only when the server does, offers to try again, and no longer posts to localhost from the published site.
