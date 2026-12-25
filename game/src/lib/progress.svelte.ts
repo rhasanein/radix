@@ -24,14 +24,19 @@ export class Progress {
   /** How many stops are solved. */
   solved = $state(0);
   answers: Answer[] = $state([]);
+  /** Names this game on the results server, if it is ever sent there. */
+  id = "";
+  sent = $state(false);
 
   constructor(key: string) {
     this.key = key;
     try {
-      const { solved, answers } = JSON.parse(localStorage.getItem(key) ?? "");
+      const { solved, answers, id, sent } = JSON.parse(localStorage.getItem(key) ?? "");
       if (Number.isInteger(solved) && solved >= 0 && Array.isArray(answers)) {
         this.solved = solved;
         this.answers = answers;
+        this.id = typeof id === "string" ? id : "";
+        this.sent = sent === true;
       }
     } catch {
       // nothing saved, or nothing we can read
@@ -39,9 +44,9 @@ export class Progress {
   }
 
   save() {
-    const { solved, answers } = this;
+    const { solved, answers, id, sent } = this;
     try {
-      localStorage.setItem(this.key, JSON.stringify({ solved, answers }));
+      localStorage.setItem(this.key, JSON.stringify({ solved, answers, id, sent }));
     } catch {
       // nothing to do: this visit goes on without a save
     }
@@ -50,6 +55,8 @@ export class Progress {
   restart() {
     this.solved = 0;
     this.answers = [];
+    this.id = "";
+    this.sent = false;
     this.save();
   }
 }

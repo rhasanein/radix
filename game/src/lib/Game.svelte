@@ -4,7 +4,9 @@
        <Game experiment="new-forms" />                           experiments/new-forms.json
        <Game experiment="new-forms" language="fusional-1" />     the same one, on another language
 
-     It asks no server for anything, and leaves the rest of the page alone. -->
+     It needs no server, and leaves the rest of the page alone. With `saveTo` it
+     offers to send the answers of an experiment that keeps them; use that only
+     for a study whose ethics board has approved it. -->
 <script lang="ts">
   import Answers from "./Answers.svelte";
   import { chain, load, type ReadFile } from "./experiment.ts";
@@ -20,10 +22,12 @@
     language?: string;
     /** Where the files come from; the ones in this folder unless you say. */
     read?: ReadFile;
+    /** The address of a results server (api/), like http://localhost:8000. */
+    saveTo?: string;
     /** Told the experiment's title once it is loaded, for the browser's tab. */
     ontitle?: (title: string) => void;
   };
-  let { experiment = "gammo", language, read = readBuiltIn, ontitle }: Props = $props();
+  let { experiment = "gammo", language, read = readBuiltIn, saveTo, ontitle }: Props = $props();
 
   const loading = $derived(
     load(read, experiment, language).then((game) => ({ ...game, first: chain(game.stops) })),
@@ -72,7 +76,7 @@
           <Stop stop={game.first} keep={game.answers ? experiment : undefined} questions={game.questions} {progress}>
             {#snippet ending()}
               {#if game.ending.length > 0}<Strip panels={game.ending} />{/if}
-              {#if game.answers}<Answers {progress} />{/if}
+              {#if game.answers}<Answers {progress} {saveTo} />{/if}
             {/snippet}
           </Stop>
         {/if}
