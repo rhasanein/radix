@@ -50,7 +50,8 @@
   let root: HTMLElement;
 </script>
 
-<div class="radix" bind:this={root}>
+<!-- its text is in English and reads left to right, on an Arabic page too -->
+<div class="radix" lang="en" dir="ltr" bind:this={root}>
   <svg width="0" height="0" aria-hidden="true">
     <defs>
       <!-- makes clean SVG lines wobble like pen ink -->
