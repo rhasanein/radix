@@ -32,9 +32,19 @@ _FALLBACK_MODELS = {
 
 
 def new_client() -> Any:
-    import anthropic  # only needed for real runs: pip install -e ".[claude]"
-
-    return anthropic.Anthropic()
+    try:
+        import anthropic
+    except ImportError as e:  # an extra, since most of radix never calls Claude
+        raise ValueError(
+            'calling Claude needs one more package: pip install -e ".[claude]"'
+        ) from e
+    client = anthropic.Anthropic()
+    if not (client.api_key or client.auth_token or client.credentials):
+        raise ValueError(
+            "not signed in to the Claude API: run `ant auth login`, or set"
+            " ANTHROPIC_API_KEY"
+        )
+    return client
 
 
 def fallback_options(model: str) -> dict[str, Any]:

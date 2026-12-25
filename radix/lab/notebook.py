@@ -14,6 +14,16 @@ from radix.lab.tools import who_did_what
 LANGUAGES = ("arabic", "english")
 
 
+def answer_key(sentence: str) -> dict:
+    """What the compiler says, or LabError if no answer could be marked by it."""
+    key = who_did_what(sentence)
+    if "error" in key:
+        raise LabError(f"{sentence}: {key['error']}")
+    if len(set(key["nouns"])) < 2:
+        raise LabError(f"{sentence}: the two nouns must be different")
+    return key
+
+
 class Notebook:
     """`save`, if given, is called with each answer as soon as there is one."""
 
@@ -31,12 +41,7 @@ class Notebook:
         """
         if language not in LANGUAGES:
             raise LabError(f"language must be arabic or english, not {language}")
-        key = who_did_what(sentence)
-        if "error" in key:
-            raise LabError(key["error"])
-        if len(set(key["nouns"])) < 2:
-            raise LabError("the two nouns must be different")
-
+        key = answer_key(sentence)
         doer, receiver = key["doer"] or UNCLEAR, key["receiver"] or UNCLEAR
         asked, nouns = sentence, key["nouns"]
         if language == "english":
@@ -132,6 +137,6 @@ def table(score: dict) -> str:
     if score["asked_more_than_once"]:
         lines.append(
             f"{score['changed_its_answer']} of {score['asked_more_than_once']}"
-            " sentences asked again got a different answer"
+            " questions asked again got a different answer"
         )
     return "\n".join(lines)
