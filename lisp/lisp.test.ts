@@ -115,6 +115,20 @@ test("deep nesting is refused, not a crash, and stays quick", () => {
     compile(open.repeat(100) + "f" + close.repeat(100));
 });
 
+// The Python compiler's second stage turns the same role forms into JavaScript.
+// The two must agree on every form its first stage can write.
+test("a sentence compiles to the program the Python compiler writes", () => {
+  const sentences = ["ضربت موسى سلمى", "ضرب موسى سلمى", "قال موسى قالت سلمى أكل الخبز زيد"];
+  for (const sentence of sentences) {
+    const printed = execFileSync("python3", ["-m", "radix", "compile", sentence], {
+      cwd: `${here}..`,
+      encoding: "utf8",
+    });
+    const [lisp, js] = printed.trim().split("\n");
+    assert.equal(compile(lisp).replace(/\s/g, ""), js.replace(/\s/g, ""));
+  }
+});
+
 test("the command line prints the JavaScript, the tree or the problem", () => {
   const cli = (args: string[], input = "") => {
     const done = spawnSync("node", [`${here}cli.ts`, ...args], { input, encoding: "utf8" });
