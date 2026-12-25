@@ -19,6 +19,7 @@ import os
 import sys
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import TextIO
 
 from radix.compiler import to_javascript, to_lisp
@@ -275,11 +276,11 @@ def _new_file(path: str | None) -> Iterator[TextIO]:
             yield nowhere
         return
     try:
-        out = open(path, "x", encoding="utf-8")
+        Path(path).touch(exist_ok=False)
     except FileExistsError as e:
         raise ValueError(f"{path} already exists; give --out a new name") from e
     try:
-        with out:
+        with open(path, "a", encoding="utf-8") as out:
             yield out
     finally:
         if os.path.getsize(path) == 0:
