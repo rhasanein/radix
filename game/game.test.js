@@ -10,7 +10,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { pour, wordsOf, languageProblems } = require("./language.js");
-const { load, chain, check, shuffled } = require("./experiment.js");
+const { load, chain, check, shuffled, csv } = require("./experiment.js");
 
 const names = (folder) => fs.readdirSync(path.join(__dirname, folder)).map((file) => path.basename(file, ".json"));
 const open = async (folder, name) => JSON.parse(fs.readFileSync(path.join(__dirname, folder, `${name}.json`), "utf8"));
@@ -102,6 +102,7 @@ for (const [what, change, says] of [
   ["no language", (e) => delete e.language, /no language, here or at the top/],
   ["no title", (e) => delete e.title, /"title" is missing/],
   ["a question with nowhere for the word", (e) => (e.questions = { read: "what?" }), /needs one \{\} where the word goes/],
+  ["answers that aren't yes or no", (e) => (e.answers = "yes"), /"answers" should be true or false/],
   ["no stops", (e) => (e.stops = []), /"stops" is empty/],
   ["stops that aren't a list", (e) => (e.stops = "one"), /"stops" should be a list/],
   ["a pattern that isn't listed", (_, l) => (l.roots.write.forms.place = "desk"), /languages\/tiny.json: root "write" uses pattern "place"/],
@@ -144,6 +145,12 @@ test("shuffling the options keeps them, and moves the answer around", () => {
   }
   assert.equal(places.size, options.length, "the answer can be anywhere");
   assert.deepEqual(options, ["a", "b", "c", "d"], "the puzzle itself is not changed");
+});
+
+test("answers download as a table, with commas and quotes kept in their cell", () => {
+  const rows = [{ ask: "nam", chose: "slept, one night", right: true }, { ask: "x", chose: 'the "wait"', right: false }];
+  assert.equal(csv(rows), '"ask","chose","right"\n"nam","slept, one night","true"\n"x","the ""wait""","false"');
+  assert.equal(csv([]), "");
 });
 
 test("the stops are a linked list", () => {

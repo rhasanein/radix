@@ -11,7 +11,7 @@ const words = typeof module !== "undefined"
 const { SCENES: scenes } = typeof module !== "undefined" ? require("./scenes.js") : { SCENES };
 const { MARKS: marksByName } = typeof module !== "undefined" ? require("./marks.js") : { MARKS };
 
-const FIELDS = ["title", "title_in_arabic", "intro", "footer", "language", "questions", "stops", "ending"];
+const FIELDS = ["title", "title_in_arabic", "intro", "footer", "language", "questions", "answers", "stops", "ending"];
 const STOP_FIELDS = ["name", "heading", "language", "strip", "clues", "read", "write", "others", "hint"];
 const PANEL_FIELDS = ["scene", "caption", "speech"];
 
@@ -120,6 +120,9 @@ function stopProblems(stop, lexicon, language) {
 function experimentProblems(experiment, languages) {
   const problems = words.unknownFields(experiment, FIELDS);
   if (!words.isText(experiment.title)) problems.push('"title" is missing');
+  if ("answers" in experiment && typeof experiment.answers !== "boolean") {
+    problems.push('"answers" should be true or false');
+  }
   for (const [kind, text] of Object.entries(experiment.questions ?? {})) {
     if (!Object.hasOwn(QUESTIONS, kind)) problems.push(`"questions" can have read and write, not "${kind}"`);
     else if (!words.isText(text) || text.split("{}").length !== 2) {
@@ -215,6 +218,13 @@ function shuffled(options, random = Math.random) {
   return copy;
 }
 
+// Rows as a table a spreadsheet, R or pandas can open. Every value is quoted,
+// so a comma or a quote in a meaning stays in its cell.
+function csv(rows) {
+  const cell = (value) => `"${String(value).replaceAll('"', '""')}"`;
+  return [Object.keys(rows[0] ?? {}), ...rows.map(Object.values)].map((row) => row.map(cell).join(",")).join("\n");
+}
+
 if (typeof module !== "undefined") {
-  module.exports = { CannotPlay, QUESTIONS, load, chain, check, shuffled };
+  module.exports = { load, chain, check, shuffled, csv };
 }

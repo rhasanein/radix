@@ -12,21 +12,25 @@ const languageName = params.get("language");
 
 const SAVE_KEY = ["radix-game", experimentName, languageName].filter(Boolean).join(":");
 
-// How many stops are solved. A browser can refuse storage (private windows,
-// blocked cookies) or hold something that isn't a number; the game then starts
-// from the beginning and still plays, it just won't remember.
+const nothingYet = () => ({ solved: 0, answers: [] });
+
+// How many stops are solved, and the answers so far if the experiment keeps
+// them. A browser can refuse storage (private windows, blocked cookies) or
+// hold something else; the game then starts from the beginning and still
+// plays, it just won't remember.
 function loadProgress() {
   try {
-    const saved = Number(localStorage.getItem(SAVE_KEY));
-    return Number.isInteger(saved) && saved > 0 ? saved : 0;
+    const { solved, answers } = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (Number.isInteger(solved) && solved >= 0 && Array.isArray(answers)) return { solved, answers };
   } catch {
-    return 0;
+    // nothing saved, or nothing we can read
   }
+  return nothingYet();
 }
 
-function saveProgress(solved) {
+function saveProgress(progress) {
   try {
-    localStorage.setItem(SAVE_KEY, String(solved));
+    localStorage.setItem(SAVE_KEY, JSON.stringify(progress));
   } catch {
     // nothing to do: this visit goes on without a save
   }
@@ -87,8 +91,8 @@ function question(stop, questions) {
   return before + (kind === "read" ? `<b>${spell(stop, ask)}</b>` : esc(ask)) + after;
 }
 
-// Show a stop's puzzle. `onSolved` runs once, on the right answer.
-function showPuzzle(stop, questions, solved, onSolved) {
+// Show a stop's puzzle. `onAnswer` gets every choice, right or wrong.
+function showPuzzle(stop, questions, solved, onAnswer) {
   const { puzzle } = stop;
   const section = document.createElement("section");
   section.className = "relay";
@@ -115,15 +119,16 @@ function showPuzzle(stop, questions, solved, onSolved) {
     button.dir = "auto";
     button.textContent = option;
     button.addEventListener("click", () => {
-      if (check(puzzle, option)) {
+      const right = check(puzzle, option);
+      if (right) {
         finish();
-        onSolved();
       } else {
         button.classList.add("wrong");
         button.disabled = true;
         hint.textContent = puzzle.hint;
         hint.hidden = !puzzle.hint;
       }
+      onAnswer(option, right);
     });
     options.append(button);
   }
@@ -133,20 +138,52 @@ function showPuzzle(stop, questions, solved, onSolved) {
   return section;
 }
 
+// The answers stay on this computer until the player downloads them.
+function showAnswers(answers) {
+  const section = document.createElement("section");
+  section.className = "relay";
+  section.innerHTML = `<p class="question">that was the last one, thank you. your answers were not sent anywhere.</p>`;
+  const button = document.createElement("button");
+  button.id = "download";
+  button.textContent = "download your answers";
+  button.addEventListener("click", () => {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([csv(answers)], { type: "text/csv" }));
+    link.download = `${SAVE_KEY.replaceAll(":", "-")}.csv`;
+    link.click();
+  });
+  section.append(button);
+  storyEl.append(section);
+}
+
 // Draw the stops from the first, up to the one that isn't solved yet.
 function play(experiment) {
   storyEl.innerHTML = "";
-  const solvedCount = loadProgress();
+  const progress = loadProgress();
 
   const visit = (stop, index) => {
     if (stop === null) {
       if (experiment.ending.length) showStrip(experiment.ending);
+      if (experiment.answers) showAnswers(progress.answers);
       return;
     }
     if (stop.strip.length) showStrip(stop.strip);
-    const solved = index < solvedCount;
-    const section = showPuzzle(stop, experiment.questions, solved, () => {
-      saveProgress(index + 1);
+    const solved = index < progress.solved;
+    const shownAt = performance.now();
+    // tries made before the page was reloaded still count
+    let tries = progress.answers.filter((past) => past.stop === stop.name).length;
+    const section = showPuzzle(stop, experiment.questions, solved, (chose, right) => {
+      tries += 1;
+      if (experiment.answers) {
+        const { kind, ask, answer } = stop.puzzle;
+        const ms = Math.round(performance.now() - shownAt);
+        progress.answers.push({
+          experiment: experimentName, language: stop.language, stop: stop.name, kind, ask, answer, chose, right, try: tries, ms,
+        });
+      }
+      if (right) progress.solved = index + 1;
+      saveProgress(progress);
+      if (!right) return;
       visit(stop.next, index + 1);
       section.nextElementSibling?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
@@ -167,7 +204,7 @@ load(readFile, experimentName, languageName)
     showFrame(experiment);
     play(experiment);
     document.getElementById("restart").addEventListener("click", () => {
-      saveProgress(0);
+      saveProgress(nothingYet());
       play(experiment);
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
