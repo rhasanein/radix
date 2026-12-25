@@ -1,7 +1,7 @@
 <img src="assets/logo.svg" width="320" alt="radix">
 a research toolkit investigating the relationships among language, cognition, and computation, occasionally utilizing arabic as a lens
 
-**why radix exists:** [symsys 195w report](docs/symsys195w-report.md) · **play the experiment:** [rhasanein.github.io/radix/experiment](https://rhasanein.github.io/radix/experiment/) · **play gammo:** [rhasanein.github.io/radix/game](https://rhasanein.github.io/radix/game/)
+**why radix exists:** [symsys 195w report](docs/symsys195w-report.md) · **try the compiler:** [rhasanein.github.io/radix/try](https://rhasanein.github.io/radix/try/) · **play the experiment:** [rhasanein.github.io/radix/experiment](https://rhasanein.github.io/radix/experiment/) · **play gammo:** [rhasanein.github.io/radix/game](https://rhasanein.github.io/radix/game/)
 
 # what's here
 - `experiment/`: v0, the shape-matching game from the 195w report. it asks people which shapes go together
@@ -9,6 +9,8 @@ a research toolkit investigating the relationships among language, cognition, an
 - `radix/`: the compiler (arabic → lisp → javascript), and `analyzer.py`, which takes a word apart into root and pattern
 - `radix/morphology/`: invented verb languages for a study of how word structure shapes learning, in people and in claude
 - `radix/simulation/`: iterated learning, where a language is passed down a chain of learners (claude, or a free baseline)
+- `radix/lab/`: asks an ai model who did what in a sentence, and marks it with the compiler. one of its two commands is an agent that picks the sentences itself
+- `try/`: a page that runs the compiler in your browser, with a switch for each clue. it collects nothing
 - `game/`: gammo, an ink-comic game you read by decoding a language built on al-khalil's moving and still letters. it's a story, not an experiment, and collects nothing
 
 two of these are studies, and they are separate. the 195w pilot asked six people about shapes, to see whether arabic's root-and-pattern words go with attention to inner texture. iterated learning passes invented languages, agglutinative to fusional, between claude agents. neither one's results say anything about the other's question.
@@ -18,7 +20,7 @@ python 3.10 or newer, and node for `radix run` and the javascript tests.
 
 ```
 pip install -e .                # the compiler, the parser and the free baseline
-pip install -e ".[claude]"      # also claude as a learner
+pip install -e ".[claude]"      # also claude, as a learner and in the lab
 pip install -e ".[api]"         # also the results server
 ```
 
@@ -120,3 +122,34 @@ python -m http.server -d experiment 5500      # then open http://localhost:5500
 ```
 
 the server takes a whole session or nothing: four trials, each target once, one language. each session has an id, so sending it twice stores it once. the published page finds the server by the address in `experiment/save.js`. the `Dockerfile` builds it for any host that runs containers; mount a volume at `/data`, where the results go. `/health` answers 503 until the volume is there. the server has no login and no rate limit, so it needs both before a real study.
+
+# 4. lab
+does an ai model use arabic grammar to tell who did what, or does it guess from word order and common sense? the compiler knows the right answer by rule, so it can mark a model's. each sentence is also asked in english, where word order alone gives the answer: a model that misses the english too hasn't shown that the arabic was the hard part.
+
+`ask` puts a fixed list of sentences to a model. `first-noun` is a free stand-in that always says the first noun did it, so it shows what guessing looks like:
+
+```
+$ python -m radix ask "ضربت سلمى موسى" "ضربت موسى سلمى" --model first-noun
+ضربت سلمى موسى  salma did it: right
+Salma hit Musa.  salma did it: right
+ضربت موسى سلمى  musa did it: wrong, it was salma
+Salma hit Musa.  salma did it: right
+
+decided by  clues       arabic  english
+agreement   agree          1/1      1/1
+agreement   disagree       0/1      1/1
+1 of the 1 arabic mistakes named the first noun
+$ python -m radix ask --file sentences.txt --times 3 --model claude-haiku-5-5 --out answers.jsonl
+```
+
+"disagree" means another clue pointed the wrong way. only those rows can tell reading the grammar from a lucky guess.
+
+`lab` gives a question to an agent, the director, which decides what to ask next from the last answers and then writes a report:
+
+```
+python -m radix lab --model claude-haiku-5-5 --budget 0.50 --out lab.jsonl
+```
+
+it has three tools: the compiler, the model being tested, and the score. the marking and counting are done in code, and the score is printed under its report, so a number it gets wrong can be seen. it stops testing at the budget or after 15 turns; the report comes on top and costs a little more. it picks sentences because of earlier mistakes, so its score is for finding where to look. `ask` with a list written beforehand is the fair measure. the director is claude-opus-5-6 unless you pass `--director`, and that model needs an account that allows 30-day data retention.
+
+to run the page in `try/` on your own computer: `python -m http.server`, then open http://localhost:8000/try/.
