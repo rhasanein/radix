@@ -51,6 +51,23 @@ Stage 2 refuses anything it cannot write as valid JavaScript, with a `ValueError
 
 Rejected: positional arguments, `hit(salma, musa)`. That ties the meaning to the position again, which is the English habit the Arabic does without. With one object argument the roles keep their names, and `hit({patient: musa, agent: salma})` means the same thing.
 
+## The Lisp as a language
+
+`lisp/` reads the forms stage 1 writes, and more: definitions, functions, conditions and arithmetic. It exists to ask the paper's question of a programming language. A case ending marks the word, so the word can move; a role does the same for an argument.
+
+| Step | File | Reads | Writes |
+| --- | --- | --- | --- |
+| read | `grammar.peggy` | text | the syntax tree in `tree.ts` |
+| generate | `generate.ts` | the tree | JavaScript's own tree (ESTree), which escodegen prints |
+
+Everything that can be refused is refused while reading, where the line and the column are still known. The generator has one way to fail, a tree too deep for the stack, and `compile` reports it the same way.
+
+A function takes its arguments by role or by place, never both. `(hit musa :patient salma)` would need a rule for which role the first place fills, and that rule is the word order the roles are there to replace.
+
+Known gap: calling a function by place when it was defined by role compiles, and the program then finds its arguments missing. Catching it needs a pass that knows every definition.
+
+Rejected: replacing stage 2 with this. `radix` would need node and two packages to compile a sentence, and the page in `try/` runs the Python in the browser. The cost is two generators for role forms, so a test compiles real sentences with both and compares.
+
 ## The game
 
 A language and an experiment are data, and the code that plays them knows neither. An experiment names words (`write.past`) and a language spells them, so either can be changed alone. `load` checks both files before anything is drawn and lists every problem at once, because the people writing them are not the people who wrote the game.

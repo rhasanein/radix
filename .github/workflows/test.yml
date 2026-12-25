@@ -43,3 +43,16 @@ jobs:
       - run: node --test experiment/*.test.js
       - run: npm ci && npm run check && npm test && npm run build
         working-directory: game
+  lisp:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lisp
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
