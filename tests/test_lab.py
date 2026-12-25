@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from radix.lab import who_did_what
+from radix.lab.director import WRAP_UP, Director
 from radix.lab.notebook import Notebook, table
 from radix.lab.readers import ClaudeReader, FirstNounReader, LabError, question
 
@@ -172,3 +173,102 @@ def test_every_answer_is_saved_as_it_comes():
     notebook = Notebook(FirstNounReader(), save=saved.append)
     notebook.ask("ضربت موسى سلمى")
     assert saved == notebook.answers
+
+
+def call(name, **given):
+    return SimpleNamespace(type="tool_use", id=f"{name}-1", name=name, input=given)
+
+
+def wants(*calls):
+    return reply(*calls, stop_reason="tool_use")
+
+
+def direct(*replies, reader=None, **limits):
+    """A director whose thoughts are scripted, testing the first-noun guesser."""
+    client = FakeClient(*replies)
+    notebook = Notebook(reader or FirstNounReader())
+    return Director(notebook, client=client, **limits), client
+
+
+HARD = "ضربت موسى سلمى"  # salma did it, and musa is named first
+
+
+def test_the_director_runs_its_tools_until_it_writes_a_report():
+    both = wants(
+        call("ask_model", sentence=HARD, language="arabic"),
+        call("ask_model", sentence=HARD, language="english"),
+    )
+    director, client = direct(both, wants(call("score")), reply(text("it guesses")))
+    assert director.investigate() == "it guesses"
+    assert [a["right"] for a in director.notebook.answers] == [False, True]
+
+    # Each request holds everything in the one before it, and every tool call
+    # is answered in a single message.
+    sent = client.requests[-1]["messages"]
+    assert [m["role"] for m in sent] == ["user", "assistant", "user"] + [
+        "assistant",
+        "user",
+    ]
+    assert sent[1]["content"] == both.content
+    assert len(sent[2]["content"]) == 2
+    assert json.loads(sent[4]["content"][0]["content"])["arabic_mistakes"] == 1
+
+
+def test_a_bad_call_goes_back_to_the_director_as_an_error():
+    director, client = direct(
+        wants(
+            call("ask_model", sentence="ضرب موسى", language="arabic"),
+            call("ask_model", sentence=HARD),
+            call("read_results"),
+        ),
+        reply(text("done")),
+    )
+    director.investigate()
+    results = client.requests[-1]["messages"][2]["content"]
+    assert [r["is_error"] for r in results] == [True, True, True]
+    assert "got 2 words" in results[0]["content"]
+    assert "no tool called read_results" in results[2]["content"]
+
+
+def test_the_last_turn_is_for_the_report():
+    ask = wants(call("ask_model", sentence=HARD, language="arabic"))
+    director, client = direct(ask, ask, reply(text("done")), turns=3)
+    director.investigate()
+    assert [r["tool_choice"]["type"] for r in client.requests] == [
+        "auto",
+        "auto",
+        "none",
+    ]
+    assert client.requests[-1]["messages"][-1]["content"][-1]["text"] == WRAP_UP
+
+
+def test_no_more_questions_once_the_budget_is_spent():
+    ask = call("ask_model", sentence=HARD, language="arabic")
+    # one turn of the director costs $0.024 here, so the first one goes over
+    director, client = direct(wants(ask), reply(text("done")), budget=0.02)
+    director.investigate()
+    assert director.notebook.answers == []
+    assert client.requests[-1]["tool_choice"] == {"type": "none"}
+
+
+def test_the_budget_covers_the_model_under_test_too():
+    reader = ClaudeReader("claude-haiku-5-5", client=FakeClient(says("salma", "musa")))
+    ask = wants(call("ask_model", sentence=HARD, language="arabic"))
+    director, _ = direct(ask, reply(text("done")), reader=reader)
+    director.investigate()
+    assert director.cost == director.own_cost + reader.cost > director.own_cost
+
+
+@pytest.mark.parametrize("why", ["max_tokens", "refusal"])
+def test_tools_in_a_reply_that_was_cut_short_are_not_run(why):
+    half = reply(call("ask_model", sentence=HARD, language="arabic"), stop_reason=why)
+    director, _ = direct(half)
+    with pytest.raises(LabError, match=why):
+        director.investigate()
+    assert director.notebook.answers == []
+
+
+@pytest.mark.parametrize("limits", [{"budget": 0}, {"turns": 1}, {"model": "claude-9"}])
+def test_limits_that_make_no_sense_are_refused(limits):
+    with pytest.raises(ValueError):
+        direct(**limits)
