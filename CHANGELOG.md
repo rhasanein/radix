@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `lisp/`: the Lisp between the two stages is a small language of its own, with functions that take their arguments by role. A Peggy grammar reads it into a syntax tree and a recursive generator writes JavaScript through escodegen. Names can be in Arabic.
 - `python -m radix lab`: an agent, the director, investigates whether a model reads Arabic grammar or guesses. It picks the sentences, asks the model, and writes a report. It stops testing at `--budget` dollars or `--turns` turns. The score under the report is counted in code.
 - `python -m radix ask`: puts a fixed list of sentences to a model, in Arabic and in English, and marks the answers with the compiler. `--model first-noun` is free. `--out` keeps every answer with the model, its effort and the commit.
 - `try/`: a page that runs the compiler in the browser, with a switch for each of the four clues.

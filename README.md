@@ -7,6 +7,7 @@ a research toolkit investigating the relationships among language, cognition, an
 - `experiment/`: v0, the shape-matching game from the 195w report. it asks people which shapes go together
 - `api/`: the server that stores the experiment's results. it runs on railway
 - `radix/`: the compiler (arabic → lisp → javascript), and `analyzer.py`, which takes a word apart into root and pattern
+- `lisp/`: that lisp as a small language of its own, compiled to javascript in typescript
 - `radix/morphology/`: invented verb languages for a study of how word structure shapes learning, in people and in claude
 - `radix/simulation/`: iterated learning, where a language is passed down a chain of learners (claude, or a free baseline)
 - `radix/lab/`: asks an ai model who did what in a sentence, and marks it with the compiler. one of its two commands is an agent that picks the sentences itself
@@ -54,6 +55,8 @@ test: (hit :agent salma :patient musa) -> hit({agent: salma, patient: musa});
 
 forms can nest, so a sentence can sit inside a sentence: (say :agent musa :message (hit :agent salma :patient isa)) -> say({agent: musa, message: hit({agent: salma, patient: isa})});
 
+the same form is also a small language, in `lisp/`: see [below](#lisp-as-a-language).
+
 ## running it
 `python -m radix run` compiles a sentence and runs the javascript in node. the lexicon defines the people and the verbs, so the program says who did what:
 
@@ -78,6 +81,31 @@ musa said: salma said: zaid ate bread
 ```
 
 the speaker follows the same rules as any agent: قالت needs a feminine one, قال سلمى is refused, and so is an accusative speaker.
+
+## lisp as a language
+in arabic, the endings and the verb say who did what, so the words can move. in most programming languages the place says it: `hit(musa, salma)` and `hit(salma, musa)` are different programs. `lisp/` asks what a language looks like when the words carry their roles instead:
+
+```
+(define (hit :agent :patient)
+  (+ agent " hit " patient))
+
+(print (hit :agent "Salma" :patient "Musa"))     Salma hit Musa
+(print (hit :patient "Musa" :agent "Salma"))     Salma hit Musa
+```
+
+names can be in arabic too (`lisp/examples/arabic.lisp`). it has numbers, strings, `define`, `fn`, `if`, `let`, `print`, arithmetic and comparison, and calls by role or by place.
+
+it works in two steps. a [peggy](https://peggyjs.org) grammar (`grammar.peggy`) reads the lisp into a syntax tree, and a recursive generator (`generate.ts`) turns the tree into javascript, printed by [escodegen](https://github.com/estools/escodegen). it needs node 22.18 or newer:
+
+```
+cd lisp && npm install
+node cli.ts examples/hit.lisp            # the javascript
+node cli.ts examples/hit.lisp | node -   # run it
+node cli.ts --tree examples/hit.lisp     # the syntax tree
+npm test
+```
+
+`radix compile` and the `try/` page keep their own second stage in python, so they need nothing installed. a test checks that the two write the same program for the same sentence.
 
 # 2. morphology study
 does the shape of a word change how people and ai agents learn a language's rules? learners see some forms of an invented verb and are asked for the ones they never saw.
