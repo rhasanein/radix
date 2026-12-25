@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { compile, LispError } from "./compile.ts";
 import { read } from "./read.ts";
+
+const here = fileURLToPath(new URL(".", import.meta.url));
+
+/** What the program prints when it runs. */
+function run(lisp: string): string {
+  return execFileSync("node", ["-"], { input: compile(lisp), encoding: "utf8" }).trimEnd();
+}
 
 /** The line, the column and the message of a refusal. */
 function refusal(lisp: string): string {
@@ -55,6 +65,21 @@ test("the order written in the Lisp survives JavaScript's own order", () => {
     ["(- (- 5))", "- -5;"],
   ];
   for (const [lisp, js] of pairs) assert.equal(compile(lisp), js);
+});
+
+test("roles can come in any order, places can't", () => {
+  const byRole = '(define (hit :agent :patient) (+ agent " hit " patient))';
+  assert.equal(run(`${byRole} (print (hit :agent "Salma" :patient "Musa"))`), "Salma hit Musa");
+  assert.equal(run(`${byRole} (print (hit :patient "Musa" :agent "Salma"))`), "Salma hit Musa");
+  const byPlace = '(define (hit a b) (+ a " hit " b))';
+  assert.equal(run(`${byPlace} (print (hit "Musa" "Salma"))`), "Musa hit Salma");
+});
+
+test("the examples run", () => {
+  const example = (name: string) => run(readFileSync(`${here}examples/${name}.lisp`, "utf8"));
+  assert.equal(example("hit"), "Salma hit Musa\nSalma hit Musa");
+  assert.equal(example("arabic"), "ضرب زيد عمرا\nضرب زيد عمرا");
+  assert.equal(example("count"), "6 7");
 });
 
 test("a refusal says what is wrong and where", () => {
