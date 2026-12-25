@@ -15,6 +15,14 @@ import re
 from collections import Counter
 from typing import Any
 
+from radix.claude import (
+    answered_by,
+    api_errors,
+    fallback_options,
+    final_text,
+    new_client,
+    price,
+)
 from radix.simulation.chain import LearnerError, Words
 from radix.simulation.meanings import Meaning
 
@@ -46,17 +54,6 @@ SCHEMA = {
     "additionalProperties": False,
 }
 
-# Dollars per million tokens, input and output, from Anthropic's price list
-# (December 2026). Thinking tokens are billed as output.
-PRICES = {
-    "claude-haiku-5-5": (0.10, 0.50),
-    "claude-sonnet-5-5": (2.00, 10.00),
-    "claude-opus-5-5": (4.00, 20.00),
-}
-
-# Models whose refusals can be retried on another model inside the same call.
-_FALLBACK_MODELS = {"claude-sonnet-5-5", "claude-opus-5-5"}
-
 # A generation with 24 words taught and 48 asked, measured roughly.
 TOKENS_PER_CALL = (1_200, 2_000)
 
@@ -68,23 +65,13 @@ _WORD = re.compile(r"[a-z]+(-[a-z]+)*")
 
 class ClaudeLearner:
     def __init__(self, model: str, effort: str = "medium", client: Any = None):
-        if client is None:
-            import anthropic  # only needed for real runs: pip install anthropic
-
-            client = anthropic.Anthropic()
         self.model = model
         self.effort = effort
-        self.client = client
+        self.client = client or new_client()
         self.usage: list[tuple[int, int]] = []  # input and output tokens per call
         self.last_call: dict[str, Any] = {}  # what to save about the latest one
 
     def learn(self, seen: Words, asked: list[Meaning]) -> Words:
-        options: dict[str, Any] = {}
-        if self.model in _FALLBACK_MODELS:
-            options = {
-                "betas": ["server-side-fallback-2026-07-01"],
-                "fallbacks": "default",
-            }
         try:
             response = self.client.beta.messages.create(
                 model=self.model,
@@ -95,18 +82,18 @@ class ClaudeLearner:
                     "effort": self.effort,
                     "format": {"type": "json_schema", "schema": SCHEMA},
                 },
-                **options,
+                **fallback_options(self.model),
             )
-        except _api_errors() as e:
+        except api_errors() as e:
             raise LearnerError(f"the call to {self.model} failed: {e}") from e
         # counted before anything is checked: a useless answer is billed too
         self.usage.append((response.usage.input_tokens, response.usage.output_tokens))
         self.last_call = {
-            "answered_by": _answered_by(response),
+            "answered_by": answered_by(response),
             "input_tokens": response.usage.input_tokens,
             "output_tokens": response.usage.output_tokens,
         }
-        text = _final_text(response.content)
+        text = final_text(response.content)
         if response.stop_reason != "end_turn":
             raise LearnerError(
                 f"{self.model} stopped early: {response.stop_reason}", text
@@ -116,7 +103,7 @@ class ClaudeLearner:
     @property
     def cost(self) -> float:
         """Dollars spent so far, from the token counts the API reported."""
-        return sum(_price(self.model, i, o) for i, o in self.usage)
+        return sum(price(self.model, i, o) for i, o in self.usage)
 
 
 def prompt(seen: Words, asked: list[Meaning]) -> str:
@@ -158,39 +145,4 @@ def parse(text: str, asked: list[Meaning]) -> Words:
 
 def estimate(model: str, calls: int) -> float:
     """Rough dollars for `calls` generations, before anything is spent."""
-    return calls * _price(model, *TOKENS_PER_CALL)
-
-
-def _answered_by(response: Any) -> str:
-    """The model whose words these are, which a refusal fallback can change."""
-    for step in response.usage.iterations or []:
-        if step.type == "fallback_message":
-            return step.model
-    return response.model
-
-
-def _final_text(content: list[Any]) -> str:
-    """The answer, without what a model wrote before it handed over to another."""
-    text = ""
-    for block in content:
-        if block.type == "fallback":
-            text = ""
-        elif block.type == "text":
-            text += block.text
-    return text
-
-
-def _api_errors() -> tuple[type[Exception], ...]:
-    """What the API client raises, or nothing when it isn't installed."""
-    try:
-        import anthropic
-    except ImportError:
-        return ()
-    return (anthropic.APIError,)
-
-
-def _price(model: str, input_tokens: int, output_tokens: int) -> float:
-    if model not in PRICES:
-        raise ValueError(f"no price for {model}; known: {', '.join(PRICES)}")
-    per_input, per_output = PRICES[model]
-    return (input_tokens * per_input + output_tokens * per_output) / 1_000_000
+    return calls * price(model, *TOKENS_PER_CALL)
