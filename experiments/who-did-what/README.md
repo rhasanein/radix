@@ -38,6 +38,12 @@ in all three, layla did it: the ت on the verb is feminine, and she is the only 
 - with isa, its 3 misses were all "unclear". it never said isa did it.
 - sonnet reads the same sentence right every time, so the sentence can be read. it cost about 12 times more per question ($0.0016 against $0.00013).
 
+## why
+
+my guess is the story of musa in the training data. he helps two women water their flock (quran 28:23-24), so haiku may expect musa to be the one who helps, and that beats the ت. nothing here tests it yet.
+
+a first test is to put musa second, so word order no longer points to him: `ساعدت ليلى موسى` (layla helped musa) and `ساعد عيسى موسى` (isa helped musa). if haiku still says musa helped, something pulls him into that role. if it gets them right, he only wins when he also comes first. either way it wouldn't show that the story is the cause: that needs other verbs and other famous names.
+
 ## caveats
 
-why "helped" and "musa" together, i don't know yet. this is three sentences and two models, and asking one sentence 10 times says how steady the answer is, not how the model does on arabic. the next run should use other verbs of helping, other famous names, and a longer list written before any answers are seen.
+this is three sentences and two models, and asking one sentence 10 times says how steady the answer is, not how the model does on arabic. the next list should be longer and written before any answers are seen.
