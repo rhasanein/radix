@@ -1,0 +1,37 @@
+{
+  "title": "new forms",
+  "intro": "a few words of an invented language, and what they mean. work out the one you haven't been shown.",
+  "footer": "radix · the two languages it can be played in are from the iterated learning runs.",
+  "language": "agglutinative-1",
+  "answers": true,
+  "stops": [
+    {
+      "name": "new-verb",
+      "heading": "1 of 4",
+      "clues": ["walk.1sg-present", "walk.1sg-past", "walk.1pl-present", "eat.1sg-present"],
+      "write": "eat.1pl-past",
+      "others": ["eat.1sg-past", "eat.1pl-present", "eat.2pl-past"]
+    },
+    {
+      "name": "new-person",
+      "heading": "2 of 4",
+      "clues": ["walk.2sg-present", "walk.3sg-present", "see.1sg-present"],
+      "write": "see.2pl-past",
+      "others": ["see.2sg-past", "see.2pl-present", "see.3pl-past"]
+    },
+    {
+      "name": "unsaid",
+      "heading": "3 of 4",
+      "clues": ["sleep.1sg-past", "sleep.2pl-present"],
+      "write": "sleep.3pl-present",
+      "others": ["sleep.3sg-present", "sleep.3pl-past", "sleep.1pl-present"]
+    },
+    {
+      "name": "read-it",
+      "heading": "4 of 4",
+      "clues": ["walk.3sg-past", "walk.3pl-present"],
+      "read": "walk.2pl-past",
+      "others": ["walk.2sg-past", "walk.2pl-present", "walk.3pl-past"]
+    }
+  ]
+}

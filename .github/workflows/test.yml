@@ -40,7 +40,9 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - run: node --test game/*.test.js experiment/*.test.js
+      - run: node --test experiment/*.test.js
+      - run: npm ci && npm run check && npm test && npm run build
+        working-directory: game
   lisp:
     runs-on: ubuntu-latest
     defaults:

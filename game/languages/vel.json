@@ -1,0 +1,44 @@
+{
+  "about": "the stand-in language the relays speak. every word is a root poured into a pattern, the way arabic builds words. a root doesn't take every pattern, just as كتب gives مكتب but جلس gives no مجلوس.",
+  "patterns": {
+    "past": "1a2a3",
+    "doer": "1aa2i3",
+    "tool": "mi12a3",
+    "result": "1u2uu3",
+    "mutual": "ta1aa2a3"
+  },
+  "roots": {
+    "speak": {
+      "letters": "klv",
+      "forms": {
+        "past": "spoke",
+        "doer": "speaker",
+        "tool": "radio",
+        "result": "message",
+        "mutual": "spoke to each other"
+      }
+    },
+    "travel": {
+      "letters": "drm",
+      "forms": {
+        "past": "traveled",
+        "doer": "traveler",
+        "tool": "ship",
+        "result": "journey",
+        "mutual": "traveled toward each other"
+      }
+    },
+    "befriend": {
+      "letters": "svl",
+      "forms": { "past": "befriended", "doer": "friend", "mutual": "became friends" }
+    },
+    "shine": {
+      "letters": "nmr",
+      "forms": { "past": "shone", "doer": "star", "tool": "lamp" }
+    },
+    "wait": {
+      "letters": "hzn",
+      "forms": { "past": "waited", "doer": "the one who waits", "result": "the wait" }
+    }
+  }
+}

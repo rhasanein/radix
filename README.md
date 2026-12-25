@@ -5,14 +5,14 @@ a research toolkit investigating the relationships among language, cognition, an
 
 # what's here
 - `experiment/`: v0, the shape-matching game from the 195w report. it asks people which shapes go together
-- `api/`: the server that stores the experiment's results. it runs on railway
+- `api/`: the server that stores the experiment's results, in fastapi and sqlite. it runs on railway
 - `radix/`: the compiler (arabic → lisp → javascript), and `analyzer.py`, which takes a word apart into root and pattern
 - `lisp/`: that lisp as a small language of its own, compiled to javascript in typescript
 - `radix/morphology/`: invented verb languages for a study of how word structure shapes learning, in people and in claude
 - `radix/simulation/`: iterated learning, where a language is passed down a chain of learners (claude, or a free baseline)
 - `radix/lab/`: asks an ai model who did what in a sentence, and marks it with the compiler. one of its two commands is an agent that picks the sentences itself
 - `try/`: a page that runs the compiler in your browser, with a switch for each clue. it collects nothing
-- `game/`: gammo, an ink-comic game you read by decoding a language built on al-khalil's moving and still letters. it's a story, not an experiment, and collects nothing
+- `game/`: gammo, an ink-comic game you read by decoding a language built on al-khalil's moving and still letters. languages and puzzles are files, so [you can add your own](game/README.md#try-another-language) without changing the game. sveltekit and typescript, and it can sit inside [another website](game/README.md#in-another-website). it sends nothing
 
 two of these are studies, and they are separate. the 195w pilot asked six people about shapes, to see whether arabic's root-and-pattern words go with attention to inner texture. iterated learning passes invented languages, agglutinative to fusional, between claude agents. neither one's results say anything about the other's question.
 
@@ -25,7 +25,7 @@ pip install -e ".[claude]"      # also claude, as a learner and in the lab
 pip install -e ".[api]"         # also the results server
 ```
 
-to run the tests, with [uv](https://docs.astral.sh/uv/): `uv run pytest` and `node --test game/*.test.js experiment/*.test.js`.
+to run the tests, with [uv](https://docs.astral.sh/uv/): `uv run pytest`, `node --test experiment/*.test.js` and, in `game/`, `npm install && npm test`.
 
 # research directions
 syntax and semantics, linguistically informed data structures, language and cognition
@@ -149,7 +149,7 @@ uvicorn api.main:app                          # the server, on port 8000
 python -m http.server -d experiment 5500      # then open http://localhost:5500
 ```
 
-the server takes a whole session or nothing: four trials, each target once, one language. each session has an id, so sending it twice stores it once. the published page finds the server by the address in `experiment/save.js`. the `Dockerfile` builds it for any host that runs containers; mount a volume at `/data`, where the results go. `/health` answers 503 until the volume is there. the server has no login and no rate limit, so it needs both before a real study.
+the server takes a whole session or nothing: four trials, each target once, one language. each session has an id, so sending it twice stores it once. the published page finds the server by the address in `experiment/save.js`. the `Dockerfile` builds it for any host that runs containers; mount a volume at `/data`, where the results go. `/health` answers 503 until the volume is there. it can also take games from `game/`, but refuses them unless `RADIX_SAVE_GAMES=yes`. the server has no login and no rate limit, so it needs both before a real study.
 
 # 4. lab
 does an ai model use arabic grammar to tell who did what, or does it guess from word order and common sense? the compiler knows the right answer by rule, so it can mark a model's. each sentence is also asked in english, where word order alone gives the answer: a model that misses the english too hasn't shown that the arabic was the hard part.

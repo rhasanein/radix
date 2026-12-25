@@ -1,13 +1,13 @@
 // The drawings: one function per scene, each returning an SVG string.
 //
 // Everything is ink on paper: black lines, two greys for wash, and the
-// #ink filter (defined in index.html) to make the lines wobble a little.
+// #ink filter (defined in Game.svelte) to make the lines wobble a little.
 
 const W = 300;
 const H = 225;
 
 // Stars at the same places every time, so a redraw never jumps.
-function stars(count, seed, color = "white") {
+function stars(count: number, seed: number, color = "white") {
   let s = seed;
   const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   let out = "";
@@ -19,7 +19,7 @@ function stars(count, seed, color = "white") {
 
 // A person in a suit, standing at (x, y) on their feet.
 // visor "round" is Alice, "square" is Bob.
-function astronaut(x, y, scale, { visor = "round", flip = false, radio = false } = {}) {
+function astronaut(x: number, y: number, scale: number, { visor = "round", flip = false, radio = false } = {}) {
   const face =
     visor === "round"
       ? `<ellipse cx="5" cy="-62" rx="11" ry="8" fill="#222"/>`
@@ -47,7 +47,7 @@ function ground(color = "#ddd") {
     <path d="M30 190 q10 -4 20 0 M200 200 q12 -5 24 0 M120 210 q8 -3 16 0" stroke="black" fill="none" stroke-width="1.5"/>`;
 }
 
-function tower(x) {
+function tower(x: number) {
   return `<g transform="translate(${x} 0)">
     <path d="M0 168 L14 60 L28 168 M4 140 L24 140 M7 112 L21 112 M10 86 L18 86 M4 140 L21 112 M24 140 L7 112"
       fill="none" stroke="black" stroke-width="2"/>
@@ -56,22 +56,25 @@ function tower(x) {
   </g>`;
 }
 
+// A path is its point at t, for t from 0 to 1.
+type Path = (t: number) => [number, number];
+
 // A double helix along a path: two strands and their rungs, the trail a
 // message leaves between planets. `at(t)` gives the path's point for t in 0..1.
-function helix(at, amp = 12, turns = 4) {
-  const frame = (t) => {
+function helix(at: Path, amp = 12, turns = 4) {
+  const frame = (t: number) => {
     const [x, y] = at(t);
     const [x2, y2] = at(Math.min(t + 0.001, 1));
     const [x1, y1] = at(Math.max(t - 0.001, 0));
     const len = Math.hypot(x2 - x1, y2 - y1);
     return [x, y, -(y2 - y1) / len, (x2 - x1) / len];
   };
-  const point = (t, sign) => {
+  const point = (t: number, sign: number) => {
     const [x, y, nx, ny] = frame(t);
     const w = sign * amp * Math.sin(2 * Math.PI * turns * t);
     return `${(x + nx * w).toFixed(1)} ${(y + ny * w).toFixed(1)}`;
   };
-  const strand = (sign) =>
+  const strand = (sign: number) =>
     Array.from({ length: 121 }, (_, i) => `${i ? "L" : "M"}${point(i / 120, sign)}`).join(" ");
   const rungs = Array.from({ length: 59 }, (_, i) => {
     const t = (i + 1) / 60;
@@ -83,7 +86,7 @@ function helix(at, amp = 12, turns = 4) {
 }
 
 // A path along a circle, for helix(): most of a loop around (cx, cy).
-function arc(cx, cy, r, from, to) {
+function arc(cx: number, cy: number, r: number, from: number, to: number): Path {
   return (t) => {
     const a = ((from + (to - from) * t) * Math.PI) / 180;
     return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
@@ -91,12 +94,12 @@ function arc(cx, cy, r, from, to) {
 }
 
 // A path along a straight line, for helix().
-function line(x0, y0, x1, y1) {
+function line(x0: number, y0: number, x1: number, y1: number): Path {
   return (t) => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t];
 }
 
 // A dashed looping trail ending at (x, y), going back toward the left.
-function loops(x, y, count = 3, size = 16) {
+function loops(x: number, y: number, count = 3, size = 16) {
   let d = "";
   for (let i = 0; i <= count * 40; i++) {
     const t = (i / 40) * 2 * Math.PI;
@@ -108,7 +111,7 @@ function loops(x, y, count = 3, size = 16) {
 }
 
 // A paper plane: a message in flight.
-function plane(x, y, scale = 1, angle = -10) {
+function plane(x: number, y: number, scale = 1, angle = -10) {
   return `<g transform="translate(${x} ${y}) rotate(${angle}) scale(${scale})">
     <path d="M0 0 L-24 -9 L-15 1 Z" fill="white" stroke="black" stroke-width="1.8" stroke-linejoin="round"/>
     <path d="M0 0 L-15 1 L-19 9 Z" fill="#bbb" stroke="black" stroke-width="1.8" stroke-linejoin="round"/>
@@ -116,7 +119,7 @@ function plane(x, y, scale = 1, angle = -10) {
 }
 
 // The little ship that carries messages between relays.
-function ship(x, y, scale = 1, angle = -8) {
+function ship(x: number, y: number, scale = 1, angle = -8) {
   return `<g transform="translate(${x} ${y}) rotate(${angle}) scale(${scale})">
     <path d="M-30 4 L-44 -6 L-26 -2" fill="#888" stroke="black" stroke-width="2" stroke-linejoin="round"/>
     <path d="M-8 -14 Q4 -30 18 -14" fill="white" stroke="black" stroke-width="2.2"/>
@@ -131,7 +134,7 @@ function ship(x, y, scale = 1, angle = -8) {
 
 
 // A cushion: a soft box with a seam and two tufted buttons.
-function cushion(x, y, w, h, fill = "#ddd") {
+function cushion(x: number, y: number, w: number, h: number, fill = "#ddd") {
   return `<g>
     <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(w, h) / 3}" fill="${fill}" stroke="black" stroke-width="2.5"/>
     <rect x="${x + 5}" y="${y + 5}" width="${w - 10}" height="${h - 10}" rx="${Math.min(w, h) / 4}" fill="none" stroke="black" stroke-width="1" stroke-dasharray="2 3"/>
@@ -142,7 +145,7 @@ function cushion(x, y, w, h, fill = "#ddd") {
 
 // A child at (x, y), from the shoulders up, looking toward `facing` (1 right, -1 left).
 // big is the older one, with a ponytail; the small one has a cowlick.
-function child(x, y, { big = true, facing = 1, lit = true } = {}) {
+function child(x: number, y: number, { big = true, facing = 1, lit = true } = {}) {
   const r = big ? 22 : 18;
   const skin = lit ? "white" : "#bbb";
   const hair = big
@@ -159,7 +162,7 @@ function child(x, y, { big = true, facing = 1, lit = true } = {}) {
   </g>`;
 }
 
-const SCENES = {
+export const SCENES: Record<string, () => string> = {
   // the cushion castle in the living room, from outside
   castle: () => `
     <rect width="${W}" height="${H}" fill="#eee"/>
@@ -275,13 +278,9 @@ const SCENES = {
     <rect x="164" y="118" width="56" height="40" rx="6" fill="#222"/>`,
 };
 
-function scene(name) {
+export function scene(name: string): string {
   if (!(name in SCENES)) throw new Error(`unknown scene: ${name}`);
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${name}">
     <g filter="url(#ink)">${SCENES[name]()}</g>
   </svg>`;
-}
-
-if (typeof module !== "undefined") {
-  module.exports = { SCENES, scene };
 }

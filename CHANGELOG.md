@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `game/` is a SvelteKit app in TypeScript, with the same story and the same look. It is one component, `Game`, that other Svelte sites can use, and it needs `npm install` to run.
+- `node game/to-fuiz.ts <experiment>` writes an experiment as a quiz file for Fuiz.
+- `api/`: `POST /games` stores a finished game in SQLite, once however often it is sent. It refuses every game unless `RADIX_SAVE_GAMES` is `yes`, and the page only offers to send when it is built with `VITE_SAVE_TO`.
+- `game/`: every language and every set of puzzles is a JSON file, and `?experiment=` and `?language=` pick them, so a new experiment needs no new code. `node game/check.ts` says what is wrong with a file. An experiment can keep its answers for the player to download. `new-forms` is an example, on the two languages chain 1 of the first iterated learning run began with. Progress saved in the older game starts over.
 - `lisp/`: the Lisp between the two stages is a small language of its own, with functions that take their arguments by role. A Peggy grammar reads it into a syntax tree and a recursive generator writes JavaScript through escodegen. Names can be in Arabic.
 - `python -m radix lab`: an agent, the director, investigates whether a model reads Arabic grammar or guesses. It picks the sentences, asks the model, and writes a report. It stops testing at `--budget` dollars or `--turns` turns. The score under the report is counted in code.
 - `python -m radix ask`: puts a fixed list of sentences to a model, in Arabic and in English, and marks the answers with the compiler. `--model first-noun` is free. `--out` keeps every answer with the model, its effort and the commit.

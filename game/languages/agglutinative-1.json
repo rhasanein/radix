@@ -1,0 +1,87 @@
+{
+  "about": "an ending is built from pieces: one for the person, one for plural, one for the past. it's where claude haiku started in chain 1 of experiments/iterated-learning.",
+  "patterns": {
+    "1sg-present": "123-gi",
+    "1sg-past": "123-gi-ga",
+    "1pl-present": "123-gi-li",
+    "1pl-past": "123-gi-li-ga",
+    "2sg-present": "123-zi",
+    "2sg-past": "123-zi-ga",
+    "2pl-present": "123-zi-li",
+    "2pl-past": "123-zi-li-ga",
+    "3sg-present": "123-do",
+    "3sg-past": "123-do-ga",
+    "3pl-present": "123-do-li",
+    "3pl-past": "123-do-li-ga"
+  },
+  "roots": {
+    "walk": {
+      "letters": "gok",
+      "forms": {
+        "1sg-present": "I walk",
+        "1sg-past": "I walked",
+        "1pl-present": "we walk",
+        "1pl-past": "we walked",
+        "2sg-present": "you walk",
+        "2sg-past": "you walked",
+        "2pl-present": "you all walk",
+        "2pl-past": "you all walked",
+        "3sg-present": "she walks",
+        "3sg-past": "she walked",
+        "3pl-present": "they walk",
+        "3pl-past": "they walked"
+      }
+    },
+    "eat": {
+      "letters": "dop",
+      "forms": {
+        "1sg-present": "I eat",
+        "1sg-past": "I ate",
+        "1pl-present": "we eat",
+        "1pl-past": "we ate",
+        "2sg-present": "you eat",
+        "2sg-past": "you ate",
+        "2pl-present": "you all eat",
+        "2pl-past": "you all ate",
+        "3sg-present": "she eats",
+        "3sg-past": "she ate",
+        "3pl-present": "they eat",
+        "3pl-past": "they ate"
+      }
+    },
+    "see": {
+      "letters": "lut",
+      "forms": {
+        "1sg-present": "I see",
+        "1sg-past": "I saw",
+        "1pl-present": "we see",
+        "1pl-past": "we saw",
+        "2sg-present": "you see",
+        "2sg-past": "you saw",
+        "2pl-present": "you all see",
+        "2pl-past": "you all saw",
+        "3sg-present": "she sees",
+        "3sg-past": "she saw",
+        "3pl-present": "they see",
+        "3pl-past": "they saw"
+      }
+    },
+    "sleep": {
+      "letters": "ged",
+      "forms": {
+        "1sg-present": "I sleep",
+        "1sg-past": "I slept",
+        "1pl-present": "we sleep",
+        "1pl-past": "we slept",
+        "2sg-present": "you sleep",
+        "2sg-past": "you slept",
+        "2pl-present": "you all sleep",
+        "2pl-past": "you all slept",
+        "3sg-present": "she sleeps",
+        "3sg-past": "she slept",
+        "3pl-present": "they sleep",
+        "3pl-past": "they slept"
+      }
+    }
+  }
+}
