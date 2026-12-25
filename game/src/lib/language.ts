@@ -12,27 +12,42 @@
 // makes the words write.past (kataba, "wrote") and write.place (maktab,
 // "desk"). Endings are patterns too: "123-mi" is a stem and a suffix.
 
-const { MARKS: knownMarks } = typeof module !== "undefined" ? require("./marks.js") : { MARKS };
+import { MARKS } from "./marks.ts";
 
-const isText = (value) => typeof value === "string" && value.trim() !== "";
-const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+/** A file in languages/. */
+export type Language = {
+  about?: string;
+  marks?: string;
+  words?: Record<string, string>;
+  patterns?: Record<string, string>;
+  roots?: Record<string, { letters: string; forms: Record<string, string> }>;
+};
+
+export type Word = { say: string; means: string };
+
+/** Every word of a language, by the name experiments use for it. */
+export type Lexicon = Map<string, Word>;
+
+export const isText = (value: unknown): value is string =>
+  typeof value === "string" && value.trim() !== "";
+export const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 // A misspelled field would otherwise be ignored without a word.
-function unknownFields(object, known) {
+export function unknownFields(object: object, known: string[]): string[] {
   return Object.keys(object)
     .filter((field) => !known.includes(field))
     .map((field) => `"${field}" is not a field here. the fields are ${known.join(", ")}`);
 }
 
 // pour("ktb", "1aa2i3") is "kaatib": each digit is a slot for one letter.
-function pour(letters, pattern) {
-  return pattern.replace(/[1-9]/g, (slot) => [...letters][slot - 1]);
+export function pour(letters: string, pattern: string): string {
+  return pattern.replace(/[1-9]/g, (slot) => [...letters][Number(slot) - 1]);
 }
 
-// Every word of a language, by the name experiments use for it:
-// "write.past" -> { say: "kataba", means: "wrote" }.
-function wordsOf({ words = {}, patterns = {}, roots = {} }) {
-  const all = new Map();
+// "write.past" -> { say: "kataba", means: "wrote" }
+export function wordsOf({ words = {}, patterns = {}, roots = {} }: Language): Lexicon {
+  const all: Lexicon = new Map();
   for (const [means, say] of Object.entries(words)) all.set(means, { say, means });
   for (const [root, { letters, forms }] of Object.entries(roots)) {
     for (const [pattern, means] of Object.entries(forms)) {
@@ -43,13 +58,14 @@ function wordsOf({ words = {}, patterns = {}, roots = {} }) {
 }
 
 // Everything wrong with a language file, for the person who wrote it.
-function languageProblems(language) {
-  if (!isObject(language)) return ["a language is one { } object"];
-  const problems = unknownFields(language, ["about", "marks", "words", "patterns", "roots"]);
-  const { words = {}, patterns = {}, roots = {} } = language;
-  for (const [field, value] of Object.entries({ words, patterns, roots })) {
-    if (!isObject(value)) return [...problems, `"${field}" should be a { } object`];
-  }
+export function languageProblems(file: unknown): string[] {
+  if (!isObject(file)) return ["a language is one { } object"];
+  const problems = unknownFields(file, ["about", "marks", "words", "patterns", "roots"]);
+  const { words = {}, patterns = {}, roots = {}, marks } = file;
+  if (!isObject(words)) return [...problems, `"words" should be a { } object`];
+  if (!isObject(patterns)) return [...problems, `"patterns" should be a { } object`];
+  if (!isObject(roots)) return [...problems, `"roots" should be a { } object`];
+
   for (const [means, say] of Object.entries(words)) {
     if (!isText(say)) problems.push(`the word for "${means}" should be text`);
   }
@@ -63,10 +79,11 @@ function languageProblems(language) {
     }
     const count = [...entry.letters].length;
     for (const [pattern, means] of Object.entries(entry.forms)) {
+      const shape = patterns[pattern];
       if (!Object.hasOwn(patterns, pattern)) {
         problems.push(`root "${root}" uses pattern "${pattern}", which is not in "patterns"`);
-      } else if (isText(patterns[pattern]) && Math.max(0, ...(patterns[pattern].match(/[1-9]/g) ?? [])) > count) {
-        problems.push(`pattern "${pattern}" (${patterns[pattern]}) has more slots than "${root}" has letters (${entry.letters})`);
+      } else if (isText(shape) && Math.max(0, ...(shape.match(/[1-9]/g) ?? []).map(Number)) > count) {
+        problems.push(`pattern "${pattern}" (${shape}) has more slots than "${root}" has letters (${entry.letters})`);
       }
       if (!isText(means)) problems.push(`${root}.${pattern} needs a meaning`);
       if (Object.hasOwn(words, `${root}.${pattern}`)) problems.push(`${root}.${pattern} is in "words" and in "roots"`);
@@ -74,24 +91,18 @@ function languageProblems(language) {
   }
   if (problems.length) return problems;
 
-  const all = wordsOf(language);
+  const all = wordsOf(file as Language);
   if (all.size === 0) problems.push('it has no words: give it "words", or "patterns" and "roots"');
-  if ("marks" in language) {
-    if (!Object.hasOwn(knownMarks, language.marks)) {
-      problems.push(`"marks" can be ${Object.keys(knownMarks).join(", ")}, not "${language.marks}"`);
-    } else {
-      for (const { say } of all.values()) {
-        try {
-          say.split(" ").forEach(knownMarks[language.marks]);
-        } catch (error) {
-          problems.push(error.message);
-        }
-      }
+  if (marks === undefined) return problems;
+  if (!isText(marks) || !Object.hasOwn(MARKS, marks)) {
+    return [...problems, `"marks" can be ${Object.keys(MARKS).join(", ")}, not "${marks}"`];
+  }
+  for (const { say } of all.values()) {
+    try {
+      say.split(" ").forEach((word) => MARKS[marks](word));
+    } catch (error) {
+      problems.push((error as Error).message);
     }
   }
   return problems;
-}
-
-if (typeof module !== "undefined") {
-  module.exports = { isText, isObject, unknownFields, pour, wordsOf, languageProblems };
 }

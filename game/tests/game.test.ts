@@ -1,41 +1,41 @@
-// node --test game/*.test.js
-//
 // The game's contract: it plays any language it is given a file for, says
 // what is wrong with a file it can't play, and knows no language itself.
 
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const { spawnSync } = require("node:child_process");
-const fs = require("node:fs");
-const path = require("node:path");
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { names, open } from "../disk.ts";
+import { CannotPlay, chain, check, csv, load, shuffled, type ReadFile } from "../src/lib/experiment.ts";
+import { languageProblems, pour, wordsOf, type Language } from "../src/lib/language.ts";
 
-const { pour, wordsOf, languageProblems } = require("./language.js");
-const { load, chain, check, shuffled, csv } = require("./experiment.js");
-
-const names = (folder) => fs.readdirSync(path.join(__dirname, folder)).map((file) => path.basename(file, ".json"));
-const open = async (folder, name) => JSON.parse(fs.readFileSync(path.join(__dirname, folder, `${name}.json`), "utf8"));
-
-// A made-up language and an experiment on it, for a test to break.
-const tiny = () => ({
+// A made-up language and an experiment on it, for a test to break. They are
+// `any` because half of these tests break them.
+const tiny = (): any => ({
   patterns: { past: "1a2a3a", doer: "1aa2i3", ending: "123-mi" },
   roots: { write: { letters: "ktb", forms: { past: "wrote", doer: "writer", ending: "writes" } } },
   words: { house: "bayt" },
 });
-const puzzle = () => ({
+const puzzle = (): any => ({
   title: "tiny",
   language: "tiny",
   stops: [{ name: "one", clues: ["write.past"], read: "write.doer", others: ["house", "write.ending"] }],
 });
-const from = (experiments, languages) => async (folder, name) =>
-  structuredClone(folder === "languages" ? languages[name] : experiments[name]);
-const play = (experiment, language = tiny()) => load(from({ it: experiment }, { tiny: language }), "it");
+const from =
+  (experiments: Record<string, unknown>, languages: Record<string, unknown>): ReadFile =>
+  async (folder, name) => structuredClone(folder === "languages" ? languages[name] : experiments[name]);
+const play = (experiment: unknown, language = tiny()) => load(from({ it: experiment }, { tiny: language }), "it");
 
-async function problemsWith(change) {
+type Change = (experiment: any, language: any) => unknown;
+
+async function problemsWith(change: Change) {
   const [experiment, language] = [puzzle(), tiny()];
   change(experiment, language);
   try {
     await play(experiment, language);
   } catch (error) {
+    assert.ok(error instanceof CannotPlay, String(error));
     return error.problems.join("\n");
   }
   return "";
@@ -79,16 +79,16 @@ test("the same experiment runs on another language, with only its name changed",
 test("the game's own code has none of the story's languages in it", async () => {
   const known = new Set(["gammo", "vel"]);
   for (const name of ["gammo", "vel"]) {
-    for (const { say } of wordsOf(await open("languages", name)).values()) known.add(say);
+    for (const { say } of wordsOf((await open("languages", name)) as Language).values()) known.add(say);
   }
-  for (const file of ["game.js", "experiment.js", "language.js"]) {
-    const code = fs.readFileSync(path.join(__dirname, file), "utf8");
+  for (const file of ["Stop.svelte", "Puzzle.svelte", "Word.svelte", "experiment.ts", "language.ts"]) {
+    const code = readFileSync(new URL(`../src/lib/${file}`, import.meta.url), "utf8");
     const found = code.split(/[^\p{L}-]+/u).filter((word) => known.has(word));
     assert.deepEqual(found, [], file);
   }
 });
 
-for (const [what, change, says] of [
+const broken: [string, Change, RegExp][] = [
   ["a word the language doesn't have", (e) => (e.stops[0].read = "write.place"), /stop 1 \(one\): tiny has no word "write.place"/],
   ["a word it doesn't have, in a hint", (e) => (e.stops[0].hint = "{houses}"), /tiny has no word "houses"/],
   ["two answers that look the same", (e) => (e.stops[0].others = ["house", "house"]), /look the same: writer, house, house/],
@@ -110,7 +110,8 @@ for (const [what, change, says] of [
   ["a word without a meaning", (_, l) => (l.roots.write.forms.past = ""), /write.past needs a meaning/],
   ["marks nobody wrote", (_, l) => (l.marks = "tones"), /"marks" can be khalil, not "tones"/],
   ["a sound its marks don't cover", (_, l) => (l.marks = "khalil"), /no "y"|has no "-"/],
-]) {
+];
+for (const [what, change, says] of broken) {
   test(`${what} is named, not played`, async () => assert.match(await problemsWith(change), says));
 }
 
@@ -163,7 +164,7 @@ test("the stops are a linked list", () => {
 // the story
 
 test("vel builds its words from roots and patterns", async () => {
-  const vel = wordsOf(await open("languages", "vel"));
+  const vel = wordsOf((await open("languages", "vel")) as Language);
   assert.deepEqual(vel.get("speak.past"), { say: "kalav", means: "spoke" });
   assert.deepEqual(vel.get("speak.doer"), { say: "kaaliv", means: "speaker" });
   assert.deepEqual(vel.get("travel.tool"), { say: "midram", means: "ship" });
@@ -183,8 +184,9 @@ test("the story starts at the castle, in gammo, and ends at Bob's planet", async
   for (const { puzzle } of stops) assert.ok(puzzle.hint);
 });
 
-test("check.js passes the files that are here, and fails one that can't be played", () => {
-  const run = (...args) => spawnSync(process.execPath, [path.join(__dirname, "check.js"), ...args], { encoding: "utf8" });
+test("check.ts passes the files that are here, and fails one that can't be played", () => {
+  const script = fileURLToPath(new URL("../check.ts", import.meta.url));
+  const run = (...args: string[]) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
   const all = run();
   assert.equal(all.status, 0, all.stdout);
   assert.match(all.stdout, /ok {2}languages\/vel.json/);

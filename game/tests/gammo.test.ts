@@ -1,13 +1,13 @@
-// node --test game/*.test.js
-//
 // Gammo's contract: words scan into moving and still letters the way
 // al-Khalil scans them, and only his six shapes are words.
 
-const test = require("node:test");
-const assert = require("node:assert/strict");
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { open } from "../disk.ts";
+import { HEAVIER, heavier, maria, marks, scan, SHAPES, shapes, weight } from "../src/lib/gammo.ts";
+import type { Language } from "../src/lib/language.ts";
 
-const { SHAPES, HEAVIER, marks, scan, shapes, weight, heavier, maria } = require("./gammo.js");
-const { words: LEXICON } = require("./languages/gammo.json");
+const { words: LEXICON = {} } = (await open("languages", "gammo")) as Language;
 const WORDS = Object.values(LEXICON);
 
 test("the kin words scan as Raghad wrote them", () => {

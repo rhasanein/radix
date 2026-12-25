@@ -7,11 +7,11 @@
 //
 // These are only the rules of its sound. The words are in languages/gammo.json.
 
-const CONSONANTS = "bjdhwztklmnsfq"; // abjad order, as the children kept it
-const VOWELS = "aiu";
+export const CONSONANTS = "bjdhwztklmnsfq"; // abjad order, as the children kept it
+export const VOWELS = "aiu";
 
 // The six shapes, lightest first, with al-Khalil's names.
-const SHAPES = {
+export const SHAPES: Record<string, string> = {
   "/o": "sabab khafif",
   "//": "sabab thaqil",
   "//o": "watad majmu'",
@@ -25,7 +25,7 @@ const SHAPES = {
 // marks("qahii") is ["/", "", "/", "", "o"]. Throws on a letter gammo does
 // not have, or on a vowel standing alone (at the start of a word, or a third
 // vowel in a row).
-function marks(word) {
+export function marks(word: string): string[] {
   return [...word].map((ch, i) => {
     const prev = word[i - 1];
     if (CONSONANTS.includes(ch)) return VOWELS.includes(word[i + 1]) ? "/" : "o";
@@ -38,17 +38,17 @@ function marks(word) {
 }
 
 // "qahii" -> "//o": the word's beats, its marks read in a row.
-function scan(word) {
+export function scan(word: string): string {
   return marks(word).join("");
 }
 
 // "//o/o" -> ["//o", "/o"]. Each still letter closes a shape; a moving
 // letter left at the end joins the cord before it into a split peg (/o/).
-function shapes(beats) {
+export function shapes(beats: string): string[] {
   if (!/^[/o]+$/.test(beats)) throw new Error(`"${beats}": beats are written with / and o`);
   if (beats.startsWith("o")) throw new Error(`${beats}: a word starts on a moving letter`);
   if (beats.includes("oo")) throw new Error(`${beats}: two still letters touch`);
-  const parts = beats.match(/\/*o|\/+$/g) ?? [];
+  const parts: string[] = beats.match(/\/*o|\/+$/g) ?? [];
   const tail = parts.at(-1);
   if (tail === "/" && parts.at(-2) === "/o") parts.splice(-2, 2, "/o/");
   for (const part of parts) {
@@ -58,29 +58,25 @@ function shapes(beats) {
 }
 
 // How far a word is from the moment: its number of beats.
-function weight(word) {
+export function weight(word: string): number {
   return scan(word).length;
 }
 
 // Each word and the same word one step further from the moment: one
 // generation down, or further back in time.
-const HEAVIER = {
+export const HEAVIER: Record<string, string> = {
   qah: "qahii",
   sah: "sahii",
   nam: "nawam",
 };
 
 // heavier("qah") is "qahii". Throws on a word with no heavier form yet.
-function heavier(word) {
+export function heavier(word: string): string {
   if (!(word in HEAVIER)) throw new Error(`${word} has no heavier form`);
   return HEAVIER[word];
 }
 
 // Maria says d and k as t.
-function maria(word) {
+export function maria(word: string): string {
   return word.replace(/[dk]/g, "t");
-}
-
-if (typeof module !== "undefined") {
-  module.exports = { CONSONANTS, VOWELS, SHAPES, HEAVIER, marks, scan, shapes, weight, heavier, maria };
 }
