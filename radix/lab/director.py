@@ -230,6 +230,8 @@ class Director:
             if self.out_of_money:
                 raise LabError("the budget is spent, so no more questions")
             answer = self.notebook.ask(given["sentence"], given["language"])
+            if answer["failed"]:
+                raise LabError(f"no answer, {answer['failed']}")
             mark = "right" if answer["right"] else "wrong"
             self.progress(f"{answer['asked']}  {answer['said_doer']}: {mark}")
             return {field: answer[field] for field in _SHOWN}

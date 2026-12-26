@@ -299,6 +299,8 @@ def _saver(out: TextIO) -> Callable[[dict], None]:
 
 
 def _marked(answer: dict) -> str:
+    if answer["failed"]:
+        return f"{answer['asked']}  no answer, {answer['failed']}"
     said = f"{answer['said_doer']} did it"
     if answer["said_doer"] == UNCLEAR:
         said = UNCLEAR

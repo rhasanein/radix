@@ -8,7 +8,7 @@ import shutil
 import pytest
 
 from radix.__main__ import main
-from radix.lab.readers import LabError
+from radix.lab.readers import Answer, FirstNounReader, LabError
 from radix.simulation.chain import LearnerError
 from radix.simulation.learners import ExemplarLearner
 from radix.simulation.run import code_version
@@ -280,6 +280,24 @@ def test_ask_reads_a_list_and_saves_every_answer(tmp_path):
     saved = [json.loads(line) for line in out.read_text().splitlines()]
     assert len(saved) == 6
     assert saved[0]["code"] == code_version()
+
+
+def test_ask_goes_on_after_a_question_that_got_no_answer(tmp_path, monkeypatch, capsys):
+    class Refuses(FirstNounReader):
+        def read(self, sentence, nouns, choices):
+            if sentence == HARD:
+                return Answer(None, None, self.name, failed="stopped early: refusal")
+            return super().read(sentence, nouns, choices)
+
+    monkeypatch.setattr("radix.__main__.FirstNounReader", Refuses)
+    out = tmp_path / "answers.jsonl"
+    argv = ["ask", HARD, "ضرب موسى سلمى", "--model", "first-noun", "--out", str(out)]
+    assert main(argv) == 0
+    printed = capsys.readouterr().out
+    assert f"{HARD}  no answer, stopped early: refusal" in printed
+    assert "1 got no answer" in printed
+    saved = [json.loads(line) for line in out.read_text().splitlines()]
+    assert [a["right"] for a in saved] == [None, True, True, True]
 
 
 def test_ask_never_writes_over_saved_answers(tmp_path, capsys):

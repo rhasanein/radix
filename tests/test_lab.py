@@ -168,19 +168,33 @@ def test_unclear_is_right_when_the_grammar_gives_no_answer():
 
 
 @pytest.mark.parametrize(
-    "bad",
+    ("bad", "why"),
     [
-        reply(text('{"doer": "sal'), stop_reason="max_tokens"),
-        reply(stop_reason="refusal"),
-        reply(text("salma, I think")),
+        (reply(text('{"doer": "sal'), stop_reason="max_tokens"), "early: max_tokens"),
+        (reply(stop_reason="refusal"), "stopped early: refusal"),
+        (reply(text("salma, I think")), "not an answer: 'salma, I think'"),
     ],
 )
-def test_half_an_answer_is_not_marked_but_is_paid_for(bad):
-    notebook = Notebook(ClaudeReader("claude-haiku-5-5", client=FakeClient(bad)))
-    with pytest.raises(LabError):
-        notebook.ask("ضربت موسى سلمى")
-    assert notebook.answers == []
-    assert notebook.reader.cost > 0
+def test_half_an_answer_is_written_down_and_paid_for_but_not_marked(bad, why):
+    saved = []
+    reader = ClaudeReader("claude-haiku-5-5", client=FakeClient(bad))
+    notebook = Notebook(reader, save=saved.append)
+    answer = notebook.ask("ضربت موسى سلمى")
+    assert why in answer["failed"]
+    assert (answer["said_doer"], answer["right"]) == (None, None)
+    assert saved == [answer]
+    assert reader.cost > 0
+    score = notebook.score()
+    assert (score["rows"], score["no_answer"]) == ([], 1)
+    assert "1 got no answer" in table(score)
+
+
+def test_an_answer_keeps_its_question_and_its_tokens():
+    client = FakeClient(says("salma", "musa"))
+    notebook = Notebook(ClaudeReader("claude-haiku-5-5", client=client))
+    answer = notebook.ask("ضربت موسى سلمى")
+    assert answer["prompt"] == client.requests[0]["messages"][0]["content"]
+    assert (answer["input_tokens"], answer["output_tokens"]) == (1_000, 1_000)
 
 
 @pytest.mark.parametrize(
@@ -274,6 +288,18 @@ def test_a_bad_call_goes_back_to_the_director_as_an_error():
     assert [r["is_error"] for r in results] == [True, True, True]
     assert "got 2 words" in results[0]["content"]
     assert "no tool called read_results" in results[2]["content"]
+
+
+def test_the_director_hears_that_a_question_got_no_answer():
+    reader = ClaudeReader(
+        "claude-haiku-5-5", client=FakeClient(reply(stop_reason="refusal"))
+    )
+    ask = wants(call("ask_model", sentence=HARD, language="arabic"))
+    director, client = direct(ask, reply(text("done")), reader=reader)
+    director.investigate()
+    [result] = client.requests[-1]["messages"][2]["content"]
+    assert result["is_error"]
+    assert "no answer, stopped early: refusal" in result["content"]
 
 
 def test_the_last_turn_is_for_the_report():
