@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from pathlib import Path
 
 import pytest
 
@@ -298,6 +299,74 @@ def test_ask_goes_on_after_a_question_that_got_no_answer(tmp_path, monkeypatch, 
     assert "1 got no answer" in printed
     saved = [json.loads(line) for line in out.read_text().splitlines()]
     assert [a["right"] for a in saved] == [None, True, True, True]
+
+
+def list_of(tmp_path):
+    return ["ask", HARD, "ضرب موسى سلمى", "--times", "2", "--model", "first-noun"] + [
+        "--out",
+        str(tmp_path / "answers.jsonl"),
+    ]
+
+
+@pytest.mark.parametrize("answered", [1, 3, 7])
+def test_a_resumed_ask_ends_up_the_same_as_an_unbroken_one(
+    tmp_path, monkeypatch, capsys, answered
+):
+    class CutOff(FirstNounReader):
+        left = answered
+
+        def read(self, sentence, nouns, choices):
+            if self.left == 0:
+                raise LabError("the call failed: no connection")
+            self.left -= 1
+            return super().read(sentence, nouns, choices)
+
+    argv, out = list_of(tmp_path), tmp_path / "answers.jsonl"
+    main(argv)
+    whole = out.read_text()
+    out.unlink()
+
+    with monkeypatch.context() as m:
+        m.setattr("radix.__main__.FirstNounReader", CutOff)
+        assert main(argv) == 1
+    assert "--resume goes on from there" in capsys.readouterr().err
+    with open(out, "a", encoding="utf-8") as f:
+        f.write('{"code": "half a li')
+    assert main([*argv, "--resume"]) == 0
+    assert out.read_text() == whole
+    assert main([*argv, "--resume"]) == 0  # nothing left to ask
+    assert out.read_text() == whole
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"choices": None}, "before the choices were offered both ways round"),
+        ({"model": "claude-haiku-5-5"}, "made with claude-haiku-5-5"),
+        ({"prompt": "who did it?"}, "asked with other words"),
+        ({"sentence": "ضرب عيسى سلمى"}, "a sentence not in this list"),
+    ],
+)
+def test_answers_asked_another_way_are_not_mixed_in(tmp_path, capsys, change, message):
+    argv, out = list_of(tmp_path), tmp_path / "answers.jsonl"
+    main(argv)
+    first, *rest = out.read_text().splitlines(keepends=True)
+    row = {**json.loads(first), **change}
+    row = {k: v for k, v in row.items() if k != "choices" or v}
+    out.write_text(json.dumps(row) + "\n" + "".join(rest))
+    before = out.read_text()
+    assert main([*argv, "--resume"]) == 1
+    assert message in capsys.readouterr().err
+    assert out.read_text() == before
+
+
+def test_an_old_run_can_still_be_read_but_not_added_to(tmp_path, capsys):
+    folder = Path(__file__).parent.parent / "experiments" / "who-did-what"
+    out = tmp_path / "old.jsonl"
+    out.write_bytes((folder / "2026-12-24-helped-musa-haiku.jsonl").read_bytes())
+    argv = ["ask", "ساعدت موسى ليلى", "--model", "first-noun", "--out", str(out)]
+    assert main([*argv, "--resume"]) == 1
+    assert "can't be mixed with new ones" in capsys.readouterr().err
 
 
 def test_ask_never_writes_over_saved_answers(tmp_path, capsys):

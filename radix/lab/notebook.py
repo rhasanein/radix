@@ -27,11 +27,17 @@ def answer_key(sentence: str) -> dict:
 
 
 class Notebook:
-    """`save`, if given, is called with each answer as soon as there is one."""
+    """`save`, if given, is called with each answer as soon as there is one.
+    `answers` are the ones an earlier run already has."""
 
-    def __init__(self, reader: Reader, save: Callable[[dict], None] | None = None):
+    def __init__(
+        self,
+        reader: Reader,
+        save: Callable[[dict], None] | None = None,
+        answers: list[dict] | None = None,
+    ):
         self.reader = reader
-        self.answers: list[dict] = []
+        self.answers = list(answers or [])
         self._save = save
 
     def ask(self, sentence: str, language: str = "arabic") -> dict:
