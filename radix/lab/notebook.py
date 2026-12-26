@@ -7,7 +7,9 @@ notebook can be wrong about what the numbers mean, but not about the numbers.
 from __future__ import annotations
 
 from collections.abc import Callable
+from random import Random
 
+from radix.arabic import normalize
 from radix.lab.readers import UNCLEAR, LabError, Reader
 from radix.lab.tools import who_did_what
 
@@ -38,6 +40,8 @@ class Notebook:
         In English the reader gets the English twin of the Arabic sentence:
         the same event, told by word order alone. A model that misses the twin
         too has not shown that the Arabic grammar was the hard part.
+
+        Asking again offers the two choices the other way round.
         """
         if language not in LANGUAGES:
             raise LabError(f"language must be arabic or english, not {language}")
@@ -52,11 +56,13 @@ class Notebook:
                 )
             asked, nouns = key["english"], [doer, receiver]
 
-        answer = self.reader.read(asked, nouns)
+        choices = _choices(sentence, nouns, self.times_asked(sentence, language))
+        answer = self.reader.read(asked, nouns, choices)
         record = {
             "sentence": sentence,
             "language": language,
             "asked": asked,
+            "choices": choices,
             "said_doer": answer.doer,
             "said_receiver": answer.receiver,
             "doer": doer,
@@ -73,6 +79,11 @@ class Notebook:
         if self._save:
             self._save(record)
         return record
+
+    def times_asked(self, sentence: str, language: str) -> int:
+        return sum(
+            (a["sentence"], a["language"]) == (sentence, language) for a in self.answers
+        )
 
     def score(self) -> dict:
         """Right answers out of all answers, by the clue that decided.
@@ -116,6 +127,19 @@ class Notebook:
             "asked_more_than_once": len(again),
             "changed_its_answer": sum(len(set(said)) > 1 for said in again),
         }
+
+
+def _choices(sentence: str, nouns: list[str], times_asked: int) -> list[str]:
+    """The two nouns in the order to offer them, the other way round each time.
+
+    Which way comes first is a coin toss, made from the sentence so that a run
+    can be repeated. It is made without the vowels: a sentence and the same one
+    with its endings written start the same way, and so does the English twin.
+    """
+    choices = sorted(nouns)
+    if (Random(normalize(sentence)).randrange(2) + times_asked) % 2:
+        choices.reverse()
+    return choices
 
 
 def table(score: dict) -> str:

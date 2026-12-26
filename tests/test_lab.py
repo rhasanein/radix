@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from itertools import permutations
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -97,10 +98,43 @@ def test_the_first_noun_guesser_is_right_only_when_the_order_is():
     assert notebook.ask("ضربت موسى سلمى", "english")["right"]
 
 
-def test_the_question_gives_away_neither_the_order_nor_the_clue():
-    asked = question("ضربت موسى سلمى", ["musa", "salma"])
-    assert asked == question("ضربت موسى سلمى", ["salma", "musa"])
-    assert "agreement" not in asked
+def offered(notebook):
+    return [a["choices"] for a in notebook.answers]
+
+
+def test_asking_again_offers_the_choices_the_other_way_round():
+    client = FakeClient(*[says("salma", "musa")] * 2)
+    notebook = Notebook(ClaudeReader("claude-haiku-5-5", client=client))
+    for _ in range(2):
+        notebook.ask("ضربت موسى سلمى")
+    assert sorted(offered(notebook)) == [["musa", "salma"], ["salma", "musa"]]
+    # the question and the form to fill in agree on the order
+    for (one, other), request in zip(offered(notebook), client.requests, strict=True):
+        assert f"about {one} and {other}," in request["messages"][0]["content"]
+        schema = request["output_config"]["format"]["schema"]
+        assert schema["properties"]["doer"]["enum"] == [one, other, "unclear"]
+
+
+def test_the_first_order_is_a_fair_toss_and_not_the_vowels():
+    notebook = Notebook(FirstNounReader())
+    for sentence in ("ضربت فاطمة مريم", "ضربت فاطمةُ مريمَ", "ضَرَبَتْ فَاطِمَةُ مَرْيَمَ"):
+        notebook.ask(sentence)
+        notebook.ask(sentence, "english")
+    assert len({tuple(choices) for choices in offered(notebook)}) == 1
+
+    # over many sentences the doer comes first about half the time
+    people = ["موسى", "عيسى", "خالد", "زيد", "سلمى", "ليلى", "مريم", "فاطمة"]
+    notebook = Notebook(FirstNounReader())
+    for verb in ("ضرب", "ساعد"):
+        for one, other in permutations(people, 2):
+            if who_did_what(f"{verb} {one} {other}")["doer"]:
+                notebook.ask(f"{verb} {one} {other}")
+    first = [a["choices"][0] == a["doer"] for a in notebook.answers]
+    assert 0.35 < sum(first) / len(first) < 0.65
+
+
+def test_the_question_does_not_give_away_the_clue():
+    assert "agreement" not in question("ضربت موسى سلمى", ["musa", "salma"])
 
 
 def test_the_question_says_the_nouns_are_two_and_not_one_full_name():
@@ -115,7 +149,7 @@ def test_a_model_can_only_answer_with_the_nouns_or_unclear():
     assert answer["right"]
     assert (answer["model"], answer["effort"]) == ("claude-haiku-5-5", "medium")
     schema = client.requests[0]["output_config"]["format"]["schema"]
-    assert schema["properties"]["doer"]["enum"] == ["musa", "salma", "unclear"]
+    assert schema["properties"]["doer"]["enum"] == [*answer["choices"], "unclear"]
     assert notebook.reader.cost > 0
 
 
