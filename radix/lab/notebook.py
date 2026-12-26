@@ -77,6 +77,7 @@ class Notebook:
             "failed": answer.failed,
             "decided_by": key["decided_by"],
             "against": key["against"],
+            "enough_alone": key["enough_alone"],
             "first_noun": nouns[0],
             "model": self.reader.name,
             "answered_by": answer.answered_by,

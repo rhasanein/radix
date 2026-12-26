@@ -92,8 +92,9 @@ TOOLS = [
     _tool(
         "who_did_what",
         "The compiler's answer for a sentence: who did it, to whom, the clue that "
-        "decided, and any clues against. Free. Use it to check a sentence tests "
-        "what you mean it to before you ask the model.",
+        "decided, any clues against, and every clue that is enough alone. Free. "
+        "Use it to check a sentence tests what you mean it to before you ask the "
+        "model.",
         sentence=_SENTENCE,
     ),
     _tool(

@@ -29,6 +29,19 @@ def test_a_case_ending_beats_common_sense():
     assert answer["against"] == ["semantics"]
 
 
+@pytest.mark.parametrize(
+    ("sentence", "clues"),
+    [
+        ("ساعدت موسى فاطمةُ", ["case", "agreement"]),
+        ("ضربت موسى سلمى", ["agreement"]),
+        ("أكل موسى الخبز", ["semantics", "word_order"]),
+        ("ضربت موسى عيسى", []),
+    ],
+)
+def test_every_clue_that_settles_a_sentence_is_named(sentence, clues):
+    assert who_did_what(sentence)["enough_alone"] == clues
+
+
 def test_no_doer_when_both_readings_break_a_rule():
     answer = who_did_what("ضربت موسى عيسى")
     assert answer["status"] == "ungrammatical"
