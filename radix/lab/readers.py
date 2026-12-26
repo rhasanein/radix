@@ -15,7 +15,6 @@ from radix.claude import (
     answered_by,
     api_errors,
     check_model,
-    fallback_options,
     final_text,
     new_client,
     price_of,
@@ -76,7 +75,6 @@ class ClaudeReader:
                     "effort": self.effort,
                     "format": {"type": "json_schema", "schema": _schema(nouns)},
                 },
-                **fallback_options(self.name),
             )
         except api_errors() as e:
             raise LabError(f"the call to {self.name} failed: {e}") from e

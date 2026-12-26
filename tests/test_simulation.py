@@ -182,41 +182,21 @@ def test_claude_is_taught_the_seen_words_and_asked_every_meaning():
     assert set(chain[1].words.values()) == {"dak-mi"}
 
 
-def test_only_some_models_get_a_refusal_fallback():
+def test_a_learner_never_hands_its_words_to_another_model():
     a, _ = generate_pair(0)
-    cheap, dear = FakeClaude(), FakeClaude()
-    chain_of(a, ClaudeLearner("claude-haiku-5-5", client=cheap), generations=1)
-    chain_of(a, ClaudeLearner("claude-opus-5-5", client=dear), generations=1)
-    assert "fallbacks" not in cheap.requests[0]
-    assert dear.requests[0]["fallbacks"] == "default"
+    fake = FakeClaude()
+    chain_of(a, ClaudeLearner("claude-opus-5-5", client=fake), generations=1)
+    assert "fallbacks" not in fake.requests[0]
 
 
 def test_a_call_says_which_model_answered():
-    walk = Meaning("walk", Cell("1", "sg", "past"))
-    fake = FakeClaude()
-    learner = ClaudeLearner("claude-opus-5-5", client=fake)
-    learner.learn({}, [walk])
+    learner = ClaudeLearner("claude-opus-5-5", client=FakeClaude())
+    learner.learn({}, [Meaning("walk", Cell("1", "sg", "past"))])
     assert learner.last_call == {
         "answered_by": "claude-opus-5-5",
         "input_tokens": 1_000,
         "output_tokens": 2_000,
     }
-
-    # The model declined partway and another one finished the job: the words
-    # are the second model's, and the first one's half answer is dropped.
-    def hand_over(**request):
-        response = fake.create(**request)
-        half = SimpleNamespace(type="text", text='{"words": [')
-        response.content = [half, SimpleNamespace(type="fallback"), *response.content]
-        response.usage.iterations = [
-            SimpleNamespace(type="message", model="claude-opus-5-5"),
-            SimpleNamespace(type="fallback_message", model="claude-sonnet-5-5"),
-        ]
-        return response
-
-    fake.beta.messages.create = hand_over
-    assert learner.learn({}, [walk]) == {walk: "dak-mi"}
-    assert learner.last_call["answered_by"] == "claude-sonnet-5-5"
 
 
 def test_a_refusal_stops_the_chain():

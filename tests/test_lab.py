@@ -119,6 +119,12 @@ def test_a_model_can_only_answer_with_the_nouns_or_unclear():
     assert notebook.reader.cost > 0
 
 
+def test_a_tested_model_never_hands_its_answer_to_another():
+    client = FakeClient(says("salma", "musa"))
+    Notebook(ClaudeReader("claude-opus-5-6", client=client)).ask("ضربت موسى سلمى")
+    assert "fallbacks" not in client.requests[0]
+
+
 def test_unclear_is_right_when_the_grammar_gives_no_answer():
     client = FakeClient(says("unclear", "unclear"), says("musa", "isa"))
     notebook = Notebook(ClaudeReader("claude-haiku-5-5", client=client))

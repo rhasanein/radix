@@ -18,7 +18,6 @@ from typing import Any
 from radix.claude import (
     answered_by,
     api_errors,
-    fallback_options,
     final_text,
     new_client,
     price,
@@ -82,7 +81,6 @@ class ClaudeLearner:
                     "effort": self.effort,
                     "format": {"type": "json_schema", "schema": SCHEMA},
                 },
-                **fallback_options(self.model),
             )
         except api_errors() as e:
             raise LearnerError(f"the call to {self.model} failed: {e}") from e
