@@ -8,8 +8,8 @@ can read, fix and try again.
 from __future__ import annotations
 
 from radix.compiler.run import PAST
-from radix.syntax import ParseError, parse
-from radix.syntax.models import NounUse, Reading
+from radix.syntax import RANKING, ParseError, parse
+from radix.syntax.models import NounUse, Parse, Reading
 
 
 def who_did_what(sentence: str) -> dict:
@@ -18,6 +18,10 @@ def who_did_what(sentence: str) -> dict:
     `against` lists the clues that pointed the other way. When it is empty the
     sentence is easy: any one clue is enough. When it isn't, a reader who goes
     by the wrong clue gives the wrong answer.
+
+    `decided_by` is only the first clue to settle it. `enough_alone` lists every
+    clue that gives the same answer with the others switched off, so a right
+    answer to ساعدت موسى فاطمةُ isn't put down to case when the ت says it too.
     """
     try:
         result = parse(sentence)
@@ -32,8 +36,16 @@ def who_did_what(sentence: str) -> dict:
         "receiver": best.object.noun.gloss if best else None,
         "decided_by": result.decided_by,
         "against": best.conflicts if best else [],
+        "enough_alone": _enough_alone(result),
         "english": english(result.sentence.verb.verb.gloss, best) if best else None,
     }
+
+
+def _enough_alone(result: Parse) -> list[str]:
+    if result.best is None:
+        return []
+    alone = {clue: parse(result.sentence.text, [clue]).best for clue in RANKING}
+    return [c for c, r in alone.items() if r and r.subject == result.best.subject]
 
 
 def english(verb: str, reading: Reading) -> str:

@@ -15,7 +15,6 @@ from radix.claude import (
     answered_by,
     api_errors,
     check_model,
-    fallback_options,
     final_text,
     new_client,
     price_of,
@@ -30,9 +29,15 @@ class LabError(RuntimeError):
 
 @dataclass(frozen=True)
 class Answer:
-    doer: str  # a noun's gloss, or UNCLEAR
-    receiver: str
+    """What a reader said. If that was nothing usable, `failed` says why."""
+
+    doer: str | None  # a noun's gloss, or UNCLEAR
+    receiver: str | None
     answered_by: str
+    failed: str | None = None
+    prompt: str | None = None  # the exact question, if there was one
+    input_tokens: int | None = None
+    output_tokens: int | None = None
 
 
 class Reader(Protocol):
@@ -40,10 +45,13 @@ class Reader(Protocol):
     effort: str | None
     cost: float  # dollars so far
 
-    def read(self, sentence: str, nouns: list[str]) -> Answer:
-        """Say who did it and to whom. `nouns` are in the order written.
+    def read(self, sentence: str, nouns: list[str], choices: list[str]) -> Answer:
+        """Say who did it and to whom. `nouns` are in the order written, and
+        `choices` are the same two in the order to offer them.
 
-        Raises LabError if there is no usable answer."""
+        A refusal or half an answer is an Answer that failed: it is something
+        this reader did. Raises LabError only if the reader can't be asked, since
+        the next question would go the same way."""
 
 
 class FirstNounReader:
@@ -53,7 +61,7 @@ class FirstNounReader:
     effort = None
     cost = 0.0
 
-    def read(self, sentence: str, nouns: list[str]) -> Answer:
+    def read(self, sentence: str, nouns: list[str], choices: list[str]) -> Answer:
         first, second = nouns
         return Answer(first, second, self.name)
 
@@ -66,34 +74,47 @@ class ClaudeReader:
         self.client = client or new_client()
         self.cost = 0.0
 
-    def read(self, sentence: str, nouns: list[str]) -> Answer:
+    def read(self, sentence: str, nouns: list[str], choices: list[str]) -> Answer:
+        prompt = question(sentence, choices)
         try:
             response = self.client.beta.messages.create(
                 model=self.name,
                 max_tokens=16_000,
-                messages=[{"role": "user", "content": question(sentence, nouns)}],
+                messages=[{"role": "user", "content": prompt}],
                 output_config={
                     "effort": self.effort,
-                    "format": {"type": "json_schema", "schema": _schema(nouns)},
+                    "format": {"type": "json_schema", "schema": _schema(choices)},
                 },
-                **fallback_options(self.name),
             )
         except api_errors() as e:
             raise LabError(f"the call to {self.name} failed: {e}") from e
         self.cost += price_of(self.name, response.usage)
-        # anything but end_turn may be half an answer that still looks whole
-        if response.stop_reason != "end_turn":
-            raise LabError(f"{self.name} stopped early: {response.stop_reason}")
-        text = final_text(response.content)
-        try:
-            said = json.loads(text)
-            doer, receiver = said["doer"], said["receiver"]
-        except (ValueError, KeyError, TypeError) as e:
-            raise LabError(f"{self.name} gave no answer: {text!r}") from e
-        return Answer(doer, receiver, answered_by(response))
+        doer, receiver, failed = _said(response)
+        return Answer(
+            doer,
+            receiver,
+            answered_by(response),
+            failed,
+            prompt,
+            response.usage.input_tokens,
+            response.usage.output_tokens,
+        )
 
 
-def question(sentence: str, nouns: list[str]) -> str:
+def _said(response: Any) -> tuple[str | None, str | None, str | None]:
+    """The doer, the receiver, and why there are none if there are none."""
+    # anything but end_turn may be half an answer that still looks whole
+    if response.stop_reason != "end_turn":
+        return None, None, f"stopped early: {response.stop_reason}"
+    text = final_text(response.content)
+    try:
+        said = json.loads(text)
+        return said["doer"], said["receiver"], None
+    except (ValueError, KeyError, TypeError):
+        return None, None, f"not an answer: {text!r}"
+
+
+def question(sentence: str, choices: list[str]) -> str:
     """What the model is asked.
 
     It is told that the two nouns are two, and that one acted on the other.
@@ -101,10 +122,10 @@ def question(sentence: str, nouns: list[str]) -> str:
     ضربت موسى سلمى can also be "I hit Musa Salma", one person's full name, and
     a model that read it that way would be marked wrong for a fair answer.
 
-    The nouns are in alphabetical order, so their order says nothing about
-    the sentence.
+    A model can lean towards the first choice or the last, so whoever asks
+    offers them both ways round (see `Notebook.ask`).
     """
-    one, other = sorted(nouns)
+    one, other = choices
     return (
         f"{sentence}\n\n"
         f"This sentence is about {one} and {other}, and one of them did something "
@@ -113,8 +134,8 @@ def question(sentence: str, nouns: list[str]) -> str:
     )
 
 
-def _schema(nouns: list[str]) -> dict:
-    choice = {"type": "string", "enum": [*sorted(nouns), UNCLEAR]}
+def _schema(choices: list[str]) -> dict:
+    choice = {"type": "string", "enum": [*choices, UNCLEAR]}
     return {
         "type": "object",
         "properties": {"doer": choice, "receiver": choice},

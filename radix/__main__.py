@@ -33,6 +33,7 @@ from radix.lab.readers import (
     FirstNounReader,
     LabError,
     Reader,
+    question,
 )
 from radix.simulation.chain import LearnerError
 from radix.simulation.claude import ClaudeLearner, estimate
@@ -189,11 +190,15 @@ def ask(args: argparse.Namespace) -> int:
 
     The list is fixed before the first answer comes back, so the score is a
     fair one: nobody picked the next sentence because of the last answer.
+
+    A question that got no answer is saved and the run goes on. If the API can't
+    be reached the run stops, and --resume asks only what is still missing.
     """
     sentences = list(args.sentences)
     if args.file:
         with open(args.file, encoding="utf-8") as f:
             sentences += [s.strip() for s in f if s.strip() and s[0] != "#"]
+    sentences = list(dict.fromkeys(sentences))  # --times is for asking again
     if args.times < 1:
         raise ValueError(f"--times must be at least 1, got {args.times}")
     if not sentences:
@@ -202,19 +207,59 @@ def ask(args: argparse.Namespace) -> int:
     twins = {s: answer_key(s)["english"] for s in sentences}
 
     reader = _reader(args)
-    with _new_file(args.out) as out:
-        notebook = Notebook(reader, save=_saver(out))
+    answers, size = _answered(args, reader, sentences) if args.resume else ([], None)
+    with _answer_file(args.out, size) as out:
+        notebook = Notebook(reader, save=_saver(out), answers=answers)
         try:
             for sentence in sentences:
                 for language in LANGUAGES if twins[sentence] else ("arabic",):
-                    for _ in range(args.times):
+                    while notebook.times_asked(sentence, language) < args.times:
                         print(_marked(notebook.ask(sentence, language)), flush=True)
+        except BaseException:  # Ctrl-C included
+            if args.out and notebook.answers:
+                print(
+                    f"stopped; what was answered is in {args.out}, and the same"
+                    " command with --resume goes on from there",
+                    file=sys.stderr,
+                )
+            raise
         finally:  # what was answered counts, even if the run stopped early
             if notebook.answers:
                 print(f"\n{score_table(notebook.score())}")
             if reader.cost:
                 print(f"spent ${reader.cost:.4f}", file=sys.stderr)
     return 0
+
+
+def _answered(
+    args: argparse.Namespace, reader: Reader, sentences: list[str]
+) -> tuple[list[dict], int]:
+    """The answers --resume goes on from, and the bytes they take up in --out.
+
+    Two runs asked in different ways are two experiments, so a file is refused
+    unless every answer in it was asked the way this run would ask it.
+    """
+    if not args.out:
+        raise ValueError("--resume needs --out, the file to go on from")
+    answers, size = read_records(args.out)
+    if not answers:
+        raise ValueError(f"{args.out} has no saved answer to go on from")
+    for a in answers:
+        if "choices" not in a:
+            raise ValueError(
+                f"{args.out} is from before the choices were offered both ways"
+                " round, so its answers can't be mixed with new ones; give --out"
+                " a new name"
+            )
+        if (a["model"], a["effort"]) != (reader.name, reader.effort):
+            raise ValueError(
+                f"{args.out} was made with {a['model']}, effort {a['effort']}"
+            )
+        if a["prompt"] and a["prompt"] != question(a["asked"], a["choices"]):
+            raise ValueError(f"{args.out} was asked with other words")
+        if a["sentence"] not in sentences:
+            raise ValueError(f"{args.out} has a sentence not in this list")
+    return answers, size
 
 
 def lab(args: argparse.Namespace) -> int:
@@ -224,7 +269,7 @@ def lab(args: argparse.Namespace) -> int:
     from the director, so a number it got wrong can be seen.
     """
     reader = _reader(args)
-    with _new_file(args.out) as out:
+    with _answer_file(args.out) as out:
         save = _saver(out)
         notebook = Notebook(reader, save=save)
         director = Director(
@@ -236,7 +281,8 @@ def lab(args: argparse.Namespace) -> int:
         )
         print(
             f"{args.director} is testing {reader.name}; it stops testing at"
-            f" ${args.budget:.2f} or {args.turns} turns",
+            f" ${args.budget:.2f} or {args.turns} turns, and its last replies can"
+            f" add up to ${director.over_budget:.2f}",
             file=sys.stderr,
         )
         try:
@@ -265,8 +311,11 @@ def _reader(args: argparse.Namespace) -> Reader:
 
 
 @contextmanager
-def _new_file(path: str | None) -> Iterator[TextIO]:
+def _answer_file(path: str | None, size: int | None = None) -> Iterator[TextIO]:
     """Open a file for answers. An existing one is never written over.
+
+    `size` is for going on with a file: its first `size` bytes are kept, which
+    leaves out half a line at the end of a run that was killed.
 
     A run that ends before its first answer leaves no file behind, or the same
     command would be refused the second time.
@@ -275,10 +324,13 @@ def _new_file(path: str | None) -> Iterator[TextIO]:
         with open(os.devnull, "w", encoding="utf-8") as nowhere:
             yield nowhere
         return
-    try:
-        Path(path).touch(exist_ok=False)
-    except FileExistsError as e:
-        raise ValueError(f"{path} already exists; give --out a new name") from e
+    if size is not None:
+        os.truncate(path, size)
+    else:
+        try:
+            Path(path).touch(exist_ok=False)
+        except FileExistsError as e:
+            raise ValueError(f"{path} already exists; give --out a new name") from e
     try:
         with open(path, "a", encoding="utf-8") as out:
             yield out
@@ -299,6 +351,8 @@ def _saver(out: TextIO) -> Callable[[dict], None]:
 
 
 def _marked(answer: dict) -> str:
+    if answer["failed"]:
+        return f"{answer['asked']}  no answer, {answer['failed']}"
     said = f"{answer['said_doer']} did it"
     if answer["said_doer"] == UNCLEAR:
         said = UNCLEAR
@@ -375,7 +429,15 @@ def _arguments() -> argparse.ArgumentParser:
     )
     a.add_argument("sentences", nargs="*", metavar="sentence")
     a.add_argument("--file", help="more sentences, one per line; # starts a comment")
-    a.add_argument("--times", type=int, default=1, help="ask each one this often")
+    a.add_argument(
+        "--times",
+        type=int,
+        default=1,
+        help="ask each one this often; an even number offers both orders equally",
+    )
+    a.add_argument(
+        "--resume", action="store_true", help="go on with the run saved in --out"
+    )
     _who_is_tested(a)
 
     d = commands.add_parser("lab", help="let an agent investigate one model")
@@ -385,7 +447,7 @@ def _arguments() -> argparse.ArgumentParser:
         "--budget",
         type=float,
         default=0.50,
-        help="dollars; testing stops there, and the report is a little on top",
+        help="dollars; testing stops there, and the report comes on top",
     )
     d.add_argument("--turns", type=int, default=15)
     _who_is_tested(d)

@@ -60,4 +60,6 @@ it doesn't. `ساعد عيسى موسى` was the best chance: the grammar allows
 
 ## caveats
 
+these runs offered the two names in alphabetical order, so swapping musa for isa also moved layla from the first choice to the second. that comparison changes two things, not one. `radix ask` now offers both orders, and new answers shouldn't be pooled with these.
+
 this is a handful of sentences and two models, and asking one sentence 10 times says how steady the answer is, not how the model does on arabic. the next list should be longer, with other verbs and other famous names, and written before any answers are seen.

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `python -m radix ask`: a question that gets no answer is saved with the reason and the run goes on. `--resume` finishes a run that stopped. The two names are offered both ways round; they used to be alphabetical, so older files can be read but not added to. Answers also keep the question, its tokens and every clue that is enough alone.
+- A model being tested, in `ask`, `lab` or a chain, no longer hands a refusal to another model. The director still can.
+- `python -m radix lab`: a report needs at least one question behind it, one cut short is asked for again, and the most a run can spend past its budget is printed first. A bug in the lab stops the run instead of going to the director.
 - `game/` is a SvelteKit app in TypeScript, with the same story and the same look. It is one component, `Game`, that other Svelte sites can use, and it needs `npm install` to run.
 - `node game/to-fuiz.ts <experiment>` writes an experiment as a quiz file for Fuiz.
 - `api/`: `POST /games` stores a finished game in SQLite, once however often it is sent. It refuses every game unless `RADIX_SAVE_GAMES` is `yes`, and the page only offers to send when it is built with `VITE_SAVE_TO`.

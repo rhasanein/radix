@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from itertools import permutations
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -26,6 +27,19 @@ def test_a_case_ending_beats_common_sense():
     assert answer["doer"] == "bread"
     assert answer["decided_by"] == "case"
     assert answer["against"] == ["semantics"]
+
+
+@pytest.mark.parametrize(
+    ("sentence", "clues"),
+    [
+        ("ساعدت موسى فاطمةُ", ["case", "agreement"]),
+        ("ضربت موسى سلمى", ["agreement"]),
+        ("أكل موسى الخبز", ["semantics", "word_order"]),
+        ("ضربت موسى عيسى", []),
+    ],
+)
+def test_every_clue_that_settles_a_sentence_is_named(sentence, clues):
+    assert who_did_what(sentence)["enough_alone"] == clues
 
 
 def test_no_doer_when_both_readings_break_a_rule():
@@ -97,10 +111,43 @@ def test_the_first_noun_guesser_is_right_only_when_the_order_is():
     assert notebook.ask("ضربت موسى سلمى", "english")["right"]
 
 
-def test_the_question_gives_away_neither_the_order_nor_the_clue():
-    asked = question("ضربت موسى سلمى", ["musa", "salma"])
-    assert asked == question("ضربت موسى سلمى", ["salma", "musa"])
-    assert "agreement" not in asked
+def offered(notebook):
+    return [a["choices"] for a in notebook.answers]
+
+
+def test_asking_again_offers_the_choices_the_other_way_round():
+    client = FakeClient(*[says("salma", "musa")] * 2)
+    notebook = Notebook(ClaudeReader("claude-haiku-5-5", client=client))
+    for _ in range(2):
+        notebook.ask("ضربت موسى سلمى")
+    assert sorted(offered(notebook)) == [["musa", "salma"], ["salma", "musa"]]
+    # the question and the form to fill in agree on the order
+    for (one, other), request in zip(offered(notebook), client.requests, strict=True):
+        assert f"about {one} and {other}," in request["messages"][0]["content"]
+        schema = request["output_config"]["format"]["schema"]
+        assert schema["properties"]["doer"]["enum"] == [one, other, "unclear"]
+
+
+def test_the_first_order_is_a_fair_toss_and_not_the_vowels():
+    notebook = Notebook(FirstNounReader())
+    for sentence in ("ضربت فاطمة مريم", "ضربت فاطمةُ مريمَ", "ضَرَبَتْ فَاطِمَةُ مَرْيَمَ"):
+        notebook.ask(sentence)
+        notebook.ask(sentence, "english")
+    assert len({tuple(choices) for choices in offered(notebook)}) == 1
+
+    # over many sentences the doer comes first about half the time
+    people = ["موسى", "عيسى", "خالد", "زيد", "سلمى", "ليلى", "مريم", "فاطمة"]
+    notebook = Notebook(FirstNounReader())
+    for verb in ("ضرب", "ساعد"):
+        for one, other in permutations(people, 2):
+            if who_did_what(f"{verb} {one} {other}")["doer"]:
+                notebook.ask(f"{verb} {one} {other}")
+    first = [a["choices"][0] == a["doer"] for a in notebook.answers]
+    assert 0.35 < sum(first) / len(first) < 0.65
+
+
+def test_the_question_does_not_give_away_the_clue():
+    assert "agreement" not in question("ضربت موسى سلمى", ["musa", "salma"])
 
 
 def test_the_question_says_the_nouns_are_two_and_not_one_full_name():
@@ -115,8 +162,14 @@ def test_a_model_can_only_answer_with_the_nouns_or_unclear():
     assert answer["right"]
     assert (answer["model"], answer["effort"]) == ("claude-haiku-5-5", "medium")
     schema = client.requests[0]["output_config"]["format"]["schema"]
-    assert schema["properties"]["doer"]["enum"] == ["musa", "salma", "unclear"]
+    assert schema["properties"]["doer"]["enum"] == [*answer["choices"], "unclear"]
     assert notebook.reader.cost > 0
+
+
+def test_a_tested_model_never_hands_its_answer_to_another():
+    client = FakeClient(says("salma", "musa"))
+    Notebook(ClaudeReader("claude-opus-5-6", client=client)).ask("ضربت موسى سلمى")
+    assert "fallbacks" not in client.requests[0]
 
 
 def test_unclear_is_right_when_the_grammar_gives_no_answer():
@@ -128,19 +181,33 @@ def test_unclear_is_right_when_the_grammar_gives_no_answer():
 
 
 @pytest.mark.parametrize(
-    "bad",
+    ("bad", "why"),
     [
-        reply(text('{"doer": "sal'), stop_reason="max_tokens"),
-        reply(stop_reason="refusal"),
-        reply(text("salma, I think")),
+        (reply(text('{"doer": "sal'), stop_reason="max_tokens"), "early: max_tokens"),
+        (reply(stop_reason="refusal"), "stopped early: refusal"),
+        (reply(text("salma, I think")), "not an answer: 'salma, I think'"),
     ],
 )
-def test_half_an_answer_is_not_marked_but_is_paid_for(bad):
-    notebook = Notebook(ClaudeReader("claude-haiku-5-5", client=FakeClient(bad)))
-    with pytest.raises(LabError):
-        notebook.ask("ضربت موسى سلمى")
-    assert notebook.answers == []
-    assert notebook.reader.cost > 0
+def test_half_an_answer_is_written_down_and_paid_for_but_not_marked(bad, why):
+    saved = []
+    reader = ClaudeReader("claude-haiku-5-5", client=FakeClient(bad))
+    notebook = Notebook(reader, save=saved.append)
+    answer = notebook.ask("ضربت موسى سلمى")
+    assert why in answer["failed"]
+    assert (answer["said_doer"], answer["right"]) == (None, None)
+    assert saved == [answer]
+    assert reader.cost > 0
+    score = notebook.score()
+    assert (score["rows"], score["no_answer"]) == ([], 1)
+    assert "1 got no answer" in table(score)
+
+
+def test_an_answer_keeps_its_question_and_its_tokens():
+    client = FakeClient(says("salma", "musa"))
+    notebook = Notebook(ClaudeReader("claude-haiku-5-5", client=client))
+    answer = notebook.ask("ضربت موسى سلمى")
+    assert answer["prompt"] == client.requests[0]["messages"][0]["content"]
+    assert (answer["input_tokens"], answer["output_tokens"]) == (1_000, 1_000)
 
 
 @pytest.mark.parametrize(
@@ -197,6 +264,8 @@ def direct(*replies, reader=None, **limits):
 
 
 HARD = "ضربت موسى سلمى"  # salma did it, and musa is named first
+ASK = wants(call("ask_model", sentence=HARD, language="arabic"))
+CUT = reply(text("half a rep"), stop_reason="max_tokens")
 
 
 def test_the_director_runs_its_tools_until_it_writes_a_report():
@@ -226,14 +295,28 @@ def test_a_bad_call_goes_back_to_the_director_as_an_error():
             call("ask_model", sentence="ضرب موسى", language="arabic"),
             call("ask_model", sentence=HARD),
             call("read_results"),
+            call("ask_model", sentence=HARD, language="arabic"),
         ),
         reply(text("done")),
     )
     director.investigate()
     results = client.requests[-1]["messages"][2]["content"]
-    assert [r["is_error"] for r in results] == [True, True, True]
+    assert ["is_error" in r for r in results] == [True, True, True, False]
     assert "got 2 words" in results[0]["content"]
+    assert "ask_model needs language" in results[1]["content"]
     assert "no tool called read_results" in results[2]["content"]
+
+
+def test_the_director_hears_that_a_question_got_no_answer():
+    reader = ClaudeReader(
+        "claude-haiku-5-5", client=FakeClient(reply(stop_reason="refusal"))
+    )
+    ask = wants(call("ask_model", sentence=HARD, language="arabic"))
+    director, client = direct(ask, reply(text("done")), reader=reader)
+    director.investigate()
+    [result] = client.requests[-1]["messages"][2]["content"]
+    assert result["is_error"]
+    assert "no answer, stopped early: refusal" in result["content"]
 
 
 def test_the_last_turn_is_for_the_report():
@@ -251,10 +334,58 @@ def test_the_last_turn_is_for_the_report():
 def test_no_more_questions_once_the_budget_is_spent():
     ask = call("ask_model", sentence=HARD, language="arabic")
     # one turn of the director costs $0.024 here, so the first one goes over
-    director, client = direct(wants(ask), reply(text("done")), budget=0.02)
-    director.investigate()
+    director, client = direct(wants(ask), budget=0.02)
+    with pytest.raises(LabError, match="before it asked the model anything"):
+        director.investigate()
     assert director.notebook.answers == []
+    assert len(client.requests) == 1  # and a report on nothing isn't paid for
+
+    # the second turn goes over here, after the first one's question
+    director, client = direct(wants(ask), wants(ask), reply(text("done")), budget=0.04)
+    assert director.investigate() == "done"
+    assert len(director.notebook.answers) == 1
     assert client.requests[-1]["tool_choice"] == {"type": "none"}
+
+
+@pytest.mark.parametrize(
+    ("replies", "why"),
+    [
+        ([reply(text("it uses grammar"))], "before it asked the model anything"),
+        ([ASK, reply(text(" "))], "wrote no report"),
+        ([ASK, CUT, CUT, CUT], "the report was cut short: max_tokens"),
+    ],
+)
+def test_a_report_needs_answers_and_words(replies, why):
+    director, _ = direct(*replies)
+    with pytest.raises(LabError, match=why):
+        director.investigate()
+
+
+def test_a_report_cut_short_is_asked_for_again():
+    director, client = direct(ASK, CUT, CUT, reply(text("done")))
+    assert director.investigate() == "done"
+    assert [r["tool_choice"]["type"] for r in client.requests] == [
+        "auto",
+        "auto",
+        "none",
+        "none",
+    ]
+
+
+def test_what_can_be_spent_past_the_budget_is_known():
+    director, _ = direct()
+    # three replies of 16,000 tokens at $20 a million
+    assert director.over_budget == pytest.approx(0.96)
+
+
+def test_a_bug_in_the_lab_stops_the_run():
+    class Broken(FirstNounReader):
+        def read(self, sentence, nouns, choices):
+            raise TypeError("a mistake in the code")
+
+    director, _ = direct(ASK, reply(text("done")), reader=Broken())
+    with pytest.raises(TypeError, match="a mistake in the code"):
+        director.investigate()
 
 
 def test_the_budget_covers_the_model_under_test_too():

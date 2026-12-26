@@ -48,7 +48,12 @@ def new_client() -> Any:
 
 
 def fallback_options(model: str) -> dict[str, Any]:
-    """What to add to a request so a refusal is retried, where that exists."""
+    """What to add to a request so a refusal is retried, where that exists.
+
+    Another model does the retry, so this is for a model doing a job, like the
+    director, and never for one being measured: its refusal is a result, and
+    another model's answer isn't.
+    """
     if model not in _FALLBACK_MODELS:
         return {}
     return {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}

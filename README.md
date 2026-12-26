@@ -167,8 +167,12 @@ decided by  clues       arabic  english
 agreement   agree          1/1      1/1
 agreement   disagree       0/1      1/1
 1 of the 1 arabic mistakes named the first noun
-$ python -m radix ask --file sentences.txt --times 3 --model claude-haiku-5-5 --out answers.jsonl
+$ python -m radix ask --file sentences.txt --times 4 --model claude-haiku-5-5 --out answers.jsonl
 ```
+
+the two names are offered both ways round, turn about, so use an even `--times`. a refusal or half an answer is saved with the reason and the run goes on; it isn't counted as right or wrong. if the api can't be reached the run stops, and the same command with `--resume` asks only what is missing. it won't add to a file whose questions were asked another way.
+
+each saved answer also has the exact question, its tokens, and `enough_alone`: every clue that gives the right answer by itself. two spellings of one sentence differ in `input_tokens` only by what the spelling costs.
 
 "disagree" means another clue pointed the wrong way. only those rows can tell reading the grammar from a lucky guess.
 
@@ -178,7 +182,7 @@ $ python -m radix ask --file sentences.txt --times 3 --model claude-haiku-5-5 --
 python -m radix lab --model claude-haiku-5-5 --budget 0.50 --out lab.jsonl
 ```
 
-it has three tools: the compiler, the model being tested, and the score. the marking and counting are done in code, and the score is printed under its report, so a number it gets wrong can be seen. it stops testing at the budget or after 15 turns; the report comes on top and costs a little more. it picks sentences because of earlier mistakes, so its score is for finding where to look. `ask` with a list written beforehand is the fair measure. the director is claude-opus-5-6 unless you pass `--director`, and that model needs an account that allows 30-day data retention.
+it has three tools: the compiler, the model being tested, and the score. the marking and counting are done in code, and the score is printed under its report, so a number it gets wrong can be seen. it stops testing at the budget or after 15 turns. the report comes on top, and it prints the most that can add before it starts. it picks sentences because of earlier mistakes, so its score is for finding where to look. `ask` with a list written beforehand is the fair measure. the director is claude-opus-5-6 unless you pass `--director`, and that model needs an account that allows 30-day data retention.
 
 first runs, with every answer: `experiments/who-did-what/`.
 
