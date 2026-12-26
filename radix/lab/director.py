@@ -23,6 +23,7 @@ from radix.claude import (
     fallback_options,
     final_text,
     new_client,
+    price,
     price_of,
 )
 from radix.lab.notebook import LANGUAGES, Notebook
@@ -68,6 +69,10 @@ doer is feminine. Case shows as a vowel on the last letter, ُ for the doer and 
 and ليلى never show it.
 
 """
+
+# The longest one reply can be, thinking included.
+MAX_TOKENS = 16_000
+REPORT_TRIES = 2
 
 WRAP_UP = "There is no more testing after this. Write the report from what you have."
 
@@ -164,6 +169,15 @@ class Director:
     def out_of_money(self) -> bool:
         return self.cost >= self.budget
 
+    @property
+    def over_budget(self) -> float:
+        """Dollars the replies can add once the budget is spent, at the most.
+
+        That is the turn that spends the last of it, and then the report. What
+        they read costs a few cents more.
+        """
+        return (1 + REPORT_TRIES) * price(self.model, 0, MAX_TOKENS)
+
     def investigate(self, question: str = QUESTION) -> str:
         """Work on a question until there is a report, and return the report."""
         start = (
@@ -172,17 +186,20 @@ class Director:
         messages: list[dict] = [
             {"role": "user", "content": [{"type": "text", "text": start}]}
         ]
-        for turn in range(1, self.turns + 1):
-            last = turn == self.turns or self.out_of_money
-            if last:
-                messages[-1]["content"].append({"type": "text", "text": WRAP_UP})
-            response = self._think(messages, may_use_tools=not last)
+        for _ in range(self.turns - 1):  # the last turn is for the report
+            if self.out_of_money:
+                break
+            response = self._think(messages, may_use_tools=True)
             if response.stop_reason == "end_turn":
-                return final_text(response.content).strip()
+                return self._checked(final_text(response.content))
             # A reply cut short can end in half a tool call that looks whole,
             # so tools run only when the API says the reply is a tool call.
             if response.stop_reason != "tool_use":
-                raise LabError(f"the director stopped early: {response.stop_reason}")
+                if not self.notebook.answers:
+                    raise LabError(
+                        f"the director stopped early: {response.stop_reason}"
+                    )
+                break  # what it heard is paid for, so ask for the report
             calls = [block for block in response.content if block.type == "tool_use"]
             # The conversation only ever grows. Claude's own turn goes back
             # whole, thinking included, and every call gets one result.
@@ -190,14 +207,35 @@ class Director:
             messages.append(
                 {"role": "user", "content": [self._answer(call) for call in calls]}
             )
-        raise LabError("the director wrote no report")
+        return self._report(messages)
+
+    def _report(self, messages: list[dict]) -> str:
+        """Ask for the report, and once more if it was cut short."""
+        self._need_answers()
+        messages[-1]["content"].append({"type": "text", "text": WRAP_UP})
+        for _ in range(REPORT_TRIES):
+            response = self._think(messages, may_use_tools=False)
+            if response.stop_reason == "end_turn":
+                return self._checked(final_text(response.content))
+        raise LabError(f"the report was cut short: {response.stop_reason}")
+
+    def _checked(self, report: str) -> str:
+        """A report has to say something, and to have something to go on."""
+        self._need_answers()
+        if not report.strip():
+            raise LabError("the director wrote no report")
+        return report.strip()
+
+    def _need_answers(self) -> None:
+        if not self.notebook.answers:
+            raise LabError("the director stopped before it asked the model anything")
 
     def _think(self, messages: list[dict], may_use_tools: bool) -> Any:
         """One turn: the whole conversation goes out, one reply comes back."""
         try:
             response = self.client.beta.messages.create(
                 model=self.model,
-                max_tokens=16_000,
+                max_tokens=MAX_TOKENS,
                 system=SYSTEM + vocabulary(),
                 tools=TOOLS,
                 tool_choice={"type": "auto" if may_use_tools else "none"},
@@ -213,30 +251,37 @@ class Director:
         return response
 
     def _answer(self, call: Any) -> dict:
-        """Run one tool. A failure is a result too: the director can read it."""
+        """Run one tool. A failure is a result too: the director can read it.
+
+        Only what the lab refused goes back. A mistake in the lab's own code
+        stops the run, or the director would report on it as if it were news.
+        """
         result = {"type": "tool_result", "tool_use_id": call.id}
         try:
             found = self._run(call.name, call.input)
-        except (LabError, KeyError, TypeError) as e:
+        except LabError as e:
             self.progress(f"{call.name}: {e}")
             return {**result, "content": f"error: {e}", "is_error": True}
         return {**result, "content": json.dumps(found, ensure_ascii=False)}
 
     def _run(self, name: str, given: dict) -> dict:
+        needed = {tool["name"]: tool["input_schema"]["required"] for tool in TOOLS}
+        if name not in needed:
+            raise LabError(f"there is no tool called {name}")
+        if missing := [field for field in needed[name] if field not in given]:
+            raise LabError(f"{name} needs {' and '.join(missing)}")
         if name == "who_did_what":
             return who_did_what(given["sentence"])
         if name == "score":
             return self.notebook.score()
-        if name == "ask_model":
-            if self.out_of_money:
-                raise LabError("the budget is spent, so no more questions")
-            answer = self.notebook.ask(given["sentence"], given["language"])
-            if answer["failed"]:
-                raise LabError(f"no answer, {answer['failed']}")
-            mark = "right" if answer["right"] else "wrong"
-            self.progress(f"{answer['asked']}  {answer['said_doer']}: {mark}")
-            return {field: answer[field] for field in _SHOWN}
-        raise LabError(f"there is no tool called {name}")
+        if self.out_of_money:
+            raise LabError("the budget is spent, so no more questions")
+        answer = self.notebook.ask(given["sentence"], given["language"])
+        if answer["failed"]:
+            raise LabError(f"no answer, {answer['failed']}")
+        mark = "right" if answer["right"] else "wrong"
+        self.progress(f"{answer['asked']}  {answer['said_doer']}: {mark}")
+        return {field: answer[field] for field in _SHOWN}
 
 
 def vocabulary() -> str:

@@ -264,6 +264,8 @@ def direct(*replies, reader=None, **limits):
 
 
 HARD = "ضربت موسى سلمى"  # salma did it, and musa is named first
+ASK = wants(call("ask_model", sentence=HARD, language="arabic"))
+CUT = reply(text("half a rep"), stop_reason="max_tokens")
 
 
 def test_the_director_runs_its_tools_until_it_writes_a_report():
@@ -293,13 +295,15 @@ def test_a_bad_call_goes_back_to_the_director_as_an_error():
             call("ask_model", sentence="ضرب موسى", language="arabic"),
             call("ask_model", sentence=HARD),
             call("read_results"),
+            call("ask_model", sentence=HARD, language="arabic"),
         ),
         reply(text("done")),
     )
     director.investigate()
     results = client.requests[-1]["messages"][2]["content"]
-    assert [r["is_error"] for r in results] == [True, True, True]
+    assert ["is_error" in r for r in results] == [True, True, True, False]
     assert "got 2 words" in results[0]["content"]
+    assert "ask_model needs language" in results[1]["content"]
     assert "no tool called read_results" in results[2]["content"]
 
 
@@ -330,10 +334,58 @@ def test_the_last_turn_is_for_the_report():
 def test_no_more_questions_once_the_budget_is_spent():
     ask = call("ask_model", sentence=HARD, language="arabic")
     # one turn of the director costs $0.024 here, so the first one goes over
-    director, client = direct(wants(ask), reply(text("done")), budget=0.02)
-    director.investigate()
+    director, client = direct(wants(ask), budget=0.02)
+    with pytest.raises(LabError, match="before it asked the model anything"):
+        director.investigate()
     assert director.notebook.answers == []
+    assert len(client.requests) == 1  # and a report on nothing isn't paid for
+
+    # the second turn goes over here, after the first one's question
+    director, client = direct(wants(ask), wants(ask), reply(text("done")), budget=0.04)
+    assert director.investigate() == "done"
+    assert len(director.notebook.answers) == 1
     assert client.requests[-1]["tool_choice"] == {"type": "none"}
+
+
+@pytest.mark.parametrize(
+    ("replies", "why"),
+    [
+        ([reply(text("it uses grammar"))], "before it asked the model anything"),
+        ([ASK, reply(text(" "))], "wrote no report"),
+        ([ASK, CUT, CUT, CUT], "the report was cut short: max_tokens"),
+    ],
+)
+def test_a_report_needs_answers_and_words(replies, why):
+    director, _ = direct(*replies)
+    with pytest.raises(LabError, match=why):
+        director.investigate()
+
+
+def test_a_report_cut_short_is_asked_for_again():
+    director, client = direct(ASK, CUT, CUT, reply(text("done")))
+    assert director.investigate() == "done"
+    assert [r["tool_choice"]["type"] for r in client.requests] == [
+        "auto",
+        "auto",
+        "none",
+        "none",
+    ]
+
+
+def test_what_can_be_spent_past_the_budget_is_known():
+    director, _ = direct()
+    # three replies of 16,000 tokens at $20 a million
+    assert director.over_budget == pytest.approx(0.96)
+
+
+def test_a_bug_in_the_lab_stops_the_run():
+    class Broken(FirstNounReader):
+        def read(self, sentence, nouns, choices):
+            raise TypeError("a mistake in the code")
+
+    director, _ = direct(ASK, reply(text("done")), reader=Broken())
+    with pytest.raises(TypeError, match="a mistake in the code"):
+        director.investigate()
 
 
 def test_the_budget_covers_the_model_under_test_too():

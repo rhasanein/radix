@@ -281,7 +281,8 @@ def lab(args: argparse.Namespace) -> int:
         )
         print(
             f"{args.director} is testing {reader.name}; it stops testing at"
-            f" ${args.budget:.2f} or {args.turns} turns",
+            f" ${args.budget:.2f} or {args.turns} turns, and its last replies can"
+            f" add up to ${director.over_budget:.2f}",
             file=sys.stderr,
         )
         try:
@@ -446,7 +447,7 @@ def _arguments() -> argparse.ArgumentParser:
         "--budget",
         type=float,
         default=0.50,
-        help="dollars; testing stops there, and the report is a little on top",
+        help="dollars; testing stops there, and the report comes on top",
     )
     d.add_argument("--turns", type=int, default=15)
     _who_is_tested(d)
