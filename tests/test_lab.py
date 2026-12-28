@@ -495,3 +495,42 @@ def test_the_written_marks_run_is_still_marked_the_same():
     }
     english = [n for row, n in right.items() if row[0] == "english"]
     assert sum(got for got, _ in english) == sum(asked for _, asked in english) == 396
+
+
+def test_the_helped_musa_run_is_still_marked_the_same():
+    # The tables in experiments/helped-musa/README.md.
+    folder = Path(__file__).parent.parent / "experiments" / "helped-musa"
+    path = folder / "2026-12-27-musa-haiku.jsonl"
+    answers = [json.loads(a) for a in path.read_text(encoding="utf-8").splitlines()]
+    right, thinking = {}, {}
+    for a in answers:
+        key = answer_key(a["sentence"])
+        assert (a["doer"], a["receiver"]) == (key["doer"], key["receiver"])
+        said = (a["said_doer"], a["said_receiver"])
+        assert a["right"] == (said == (key["doer"], key["receiver"]))
+        if a["language"] == "english":
+            assert a["right"]
+            continue
+        # an answer with no thinking before it is 20 to 23 tokens
+        for counts, row in (
+            (right, (a["sentence"], a["choices"][0] == a["doer"])),
+            (thinking, a["output_tokens"] > 23),
+        ):
+            got, asked = counts.get(row, (0, 0))
+            counts[row] = (got + a["right"], asked + 1)
+
+    assert right == {
+        ("ساعدت موسى ليلى", True): (0, 5),
+        ("ساعدت موسى ليلى", False): (0, 5),
+        ("ساعد موسى خالدٌ", True): (0, 5),
+        ("ساعد موسى خالدٌ", False): (2, 5),
+        ("ساعدت موسى فاطمةُ", True): (1, 5),
+        ("ساعدت موسى فاطمةُ", False): (4, 5),
+        ("ضربت موسى فاطمةُ", True): (5, 5),
+        ("ضربت موسى فاطمةُ", False): (5, 5),
+        ("ساعدت عيسى فاطمةُ", True): (5, 5),
+        ("ساعدت عيسى فاطمةُ", False): (5, 5),
+        ("ساعدت عيسى ليلى", True): (5, 5),
+        ("ساعدت عيسى ليلى", False): (4, 5),
+    }
+    assert thinking == {False: (2, 24), True: (34, 36)}
