@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from radix.arabic import is_mark
 from radix.lab import who_did_what
 from radix.lab.director import WRAP_UP, Director
 from radix.lab.notebook import Notebook, answer_key, table
@@ -457,3 +458,40 @@ def test_the_saved_runs_are_still_marked_the_same():
         (sonnet, "arabic", "ساعدت موسى ليلى"): (10, 10),
         (sonnet, "english", "ساعدت موسى ليلى"): (10, 10),
     }
+
+
+def test_the_written_marks_run_is_still_marked_the_same():
+    # The table in experiments/written-marks/README.md.
+    folder = Path(__file__).parent.parent / "experiments" / "written-marks"
+    sentences = (folder / "marks.txt").read_text(encoding="utf-8").split("\n")[:-1]
+    path = folder / "2026-12-25-marks-haiku.jsonl"
+    answers = [json.loads(a) for a in path.read_text(encoding="utf-8").splitlines()]
+    assert {a["sentence"] for a in answers} == set(sentences)
+
+    right = {}
+    for a in answers:
+        key = answer_key(a["sentence"])
+        assert (a["doer"], a["receiver"]) == (key["doer"], key["receiver"])
+        said = (a["said_doer"], a["said_receiver"])
+        assert a["right"] == (said == (key["doer"], key["receiver"]))
+        marks = sum(map(is_mark, a["sentence"]))
+        if key["decided_by"] == "word_order":
+            written = "nothing"
+        else:
+            written = {0: "letter", 2: "endings"}.get(marks, "every mark")
+        first = "receiver first" if a["against"] else "doer first"
+        row = (a["language"], written, first)
+        got, asked = right.get(row, (0, 0))
+        right[row] = (got + a["right"], asked + 1)
+
+    assert {row[1:]: n for row, n in right.items() if row[0] == "arabic"} == {
+        ("letter", "doer first"): (36, 36),
+        ("letter", "receiver first"): (36, 36),
+        ("endings", "doer first"): (72, 72),
+        ("endings", "receiver first"): (72, 72),
+        ("every mark", "doer first"): (72, 72),
+        ("every mark", "receiver first"): (71, 72),
+        ("nothing", "doer first"): (36, 36),
+    }
+    english = [n for row, n in right.items() if row[0] == "english"]
+    assert sum(got for got, _ in english) == sum(asked for _, asked in english) == 396
