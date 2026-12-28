@@ -30,4 +30,4 @@ answers took more tokens when the receiver came first: about 200 on average, aga
 
 one model, four names and three verbs. scores this close to perfect can't show a small difference between the three ways of writing. the letter labels one name and the marks label both, so those rows aren't an even comparison either.
 
-none of these sentences has musa in it. the ones haiku got wrong in `../who-did-what/` haven't been asked again with the choices in both orders.
+none of these sentences has musa in it. those are in `../helped-musa/`.
