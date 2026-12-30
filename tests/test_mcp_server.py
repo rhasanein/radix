@@ -13,6 +13,7 @@ pytest.importorskip("mcp")
 from mcp import Client
 
 from mcp_server import mcp
+from radix.syntax.lexicon import default_lexicon
 
 
 def call(tool: str, **arguments: Any) -> Any:
@@ -32,3 +33,10 @@ def test_the_answer_comes_back_through_the_server():
 def test_a_sentence_it_cant_read_comes_back_as_a_reason():
     answer = call("parse_sentence", sentence="hello there").structured_content
     assert answer["error"] == "expected a verb and two nouns, got 2 words"
+
+
+def test_every_word_the_compiler_knows_is_listed():
+    listed = call("known_words").content[0].text.split()
+    lexicon = default_lexicon()
+    for entry in (*lexicon.verbs, *lexicon.nouns):
+        assert entry.word in listed
