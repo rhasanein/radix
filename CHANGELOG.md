@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mcp_server.py`: an MCP server, so Claude Code and other AI apps can use the compiler as a tool. `parse_sentence` says who did what and `known_words` lists what it can read. Each call's time is logged to stderr, without the sentence. It needs Python 3.11 and `.[mcp]`.
 - `python -m radix ask`: a question that gets no answer is saved with the reason and the run goes on. `--resume` finishes a run that stopped. The two names are offered both ways round; they used to be alphabetical, so older files can be read but not added to. Answers also keep the question, its tokens and every clue that is enough alone.
 - A model being tested, in `ask`, `lab` or a chain, no longer hands a refusal to another model. The director still can.
 - `python -m radix lab`: a report needs at least one question behind it, one cut short is asked for again, and the most a run can spend past its budget is printed first. A bug in the lab stops the run instead of going to the director.

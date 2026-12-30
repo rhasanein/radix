@@ -11,6 +11,7 @@ a research toolkit investigating the relationships among language, cognition, an
 - `radix/morphology/`: invented verb languages for a study of how word structure shapes learning, in people and in claude
 - `radix/simulation/`: iterated learning, where a language is passed down a chain of learners (claude, or a free baseline)
 - `radix/lab/`: asks an ai model who did what in a sentence, and marks it with the compiler. one of its two commands is an agent that picks the sentences itself
+- `mcp_server.py`: lets an ai app such as claude use the compiler as a tool, over mcp
 - `try/`: a page that runs the compiler in your browser, with a switch for each clue. it collects nothing
 - `game/`: gammo, an ink-comic game you read by decoding a language built on al-khalil's moving and still letters. languages and puzzles are files, so [you can add your own](game/README.md#try-another-language) without changing the game. sveltekit and typescript, and it can sit inside [another website](game/README.md#in-another-website). it sends nothing
 
@@ -23,6 +24,7 @@ python 3.10 or newer, and node for `radix run` and the javascript tests.
 pip install -e .                # the compiler, the parser and the free baseline
 pip install -e ".[claude]"      # also claude, as a learner and in the lab
 pip install -e ".[api]"         # also the results server
+pip install -e ".[mcp]"         # also the mcp server, on python 3.11 or newer
 ```
 
 to run the tests, with [uv](https://docs.astral.sh/uv/): `uv run pytest`, `node --test experiment/*.test.js` and, in `game/`, `npm install && npm test`.
@@ -187,3 +189,25 @@ it has three tools: the compiler, the model being tested, and the score. the mar
 first runs, with every answer: `experiments/who-did-what/`. does it matter how the ending is written: `experiments/written-marks/`.
 
 to run the page in `try/` on your own computer: `python -m http.server`, then open http://localhost:8000/try/.
+
+# 5. mcp server
+`mcp_server.py` lets an ai app call the compiler. mcp is a standard way for an app to ask a program what tools it has and then use them. there are two:
+- `parse_sentence` says who did what in a sentence, and which clue decided
+- `known_words` lists the verbs and nouns it can read
+
+to add it to claude code, with [uv](https://docs.astral.sh/uv/), from the root of the repo:
+
+```
+claude mcp add radix -- uv run --directory "$PWD" --isolated --python 3.13 --extra mcp python mcp_server.py
+claude mcp list
+```
+
+the list should say `radix` is connected. then ask claude something like "use radix: who hit whom in ضربت موسى سلمى?". for that sentence the tool answers (shortened):
+
+```
+{"doer": "salma", "receiver": "musa", "decided_by": "agreement", "against": ["word_order"], "english": "Salma hit Musa."}
+```
+
+a sentence it can't read comes back as an `error` with the reason, so claude can fix it and try again. it doesn't read reported speech (قال). each call is logged to stderr with how long it took, and without the sentence: `parse_sentence: ok, 1.7 ms`.
+
+it runs on your own computer and only the app that started it can call it. nothing in it opens a port or calls an ai model.
