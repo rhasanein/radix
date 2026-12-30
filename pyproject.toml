@@ -22,7 +22,7 @@ api = ["fastapi>=0.115", "uvicorn>=0.30"]
 mcp = ["mcp>=2; python_version >= '3.11'"]
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.8", "fastapi>=0.115", "httpx2>=2"]
+dev = ["pytest>=8", "ruff>=0.8", "fastapi>=0.115", "httpx2>=2", "mcp>=2; python_version >= '3.11'"]
 
 # only radix/ is the package: game/, api/ and the rest stay in the repo
 [tool.setuptools.packages.find]

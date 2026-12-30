@@ -1,0 +1,34 @@
+"""The MCP server, called the way an AI app calls it but in memory."""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+
+import pytest
+
+# the MCP library needs python 3.11, and the rest of radix still runs on 3.10
+pytest.importorskip("mcp")
+
+from mcp import Client
+
+from mcp_server import mcp
+
+
+def call(tool: str, **arguments: Any) -> Any:
+    async def ask() -> Any:
+        async with Client(mcp) as client:
+            return await client.call_tool(tool, arguments)
+
+    return asyncio.run(ask())
+
+
+def test_the_answer_comes_back_through_the_server():
+    answer = call("parse_sentence", sentence="ضربت موسى سلمى").structured_content
+    assert (answer["doer"], answer["receiver"]) == ("salma", "musa")
+    assert answer["decided_by"] == "agreement"
+
+
+def test_a_sentence_it_cant_read_comes_back_as_a_reason():
+    answer = call("parse_sentence", sentence="hello there").structured_content
+    assert answer["error"] == "expected a verb and two nouns, got 2 words"
