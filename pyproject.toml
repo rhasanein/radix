@@ -18,6 +18,8 @@ authors = [{ name = "rhasanein" }]
 claude = ["anthropic>=2.23"]
 # only for the server that receives experiment results: pip install -e ".[api]"
 api = ["fastapi>=0.115", "uvicorn>=0.30"]
+# only for mcp_server.py, on python 3.11 or newer: pip install -e ".[mcp]"
+mcp = ["mcp>=2; python_version >= '3.11'"]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8", "fastapi>=0.115", "httpx2>=2"]
