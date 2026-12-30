@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import Any
 
 import pytest
@@ -40,3 +41,15 @@ def test_every_word_the_compiler_knows_is_listed():
     lexicon = default_lexicon()
     for entry in (*lexicon.verbs, *lexicon.nouns):
         assert entry.word in listed
+
+
+def test_each_call_is_logged_without_the_sentence(caplog):
+    caplog.set_level(logging.INFO, logger="radix.mcp")
+    call("parse_sentence", sentence="ضربت موسى سلمى")
+    call("parse_sentence", sentence="hello there")
+    lines = [r.getMessage() for r in caplog.records if r.name == "radix.mcp"]
+    assert [line.rsplit(", ", 1)[0] for line in lines] == [
+        "parse_sentence: ok",
+        "parse_sentence: couldn't read it",
+    ]
+    assert all(line.endswith(" ms") for line in lines)
